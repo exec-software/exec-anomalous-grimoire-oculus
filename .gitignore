@@ -1,0 +1,10 @@
+/.execute/djinn-void/
+/.execute/djinn-runtime/
+/build/
+/.sdk/
+/sdk
+/*.nil
+*.nycrash
+__pycache__/
+*.py[cod]
+.pytest_cache/

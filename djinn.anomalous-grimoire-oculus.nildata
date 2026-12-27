@@ -1,0 +1,31 @@
+nildata 1
+object
+  schema is "djinn.project.v1"
+  name is "anomalous-grimoire-oculus"
+  version is "v1-rc.1"
+  build is an object
+    driver is "project-unit"
+    licenseFile is "license"
+    versionFile is "version"
+    packageFiles is an array
+      item is "contributors.md"
+      item is "docs"
+      item is "notice.md"
+      item is "readme.md"
+      item is "roadmap.md"
+      item is "scripts"
+      item is "src"
+    end array
+    command is an array
+      item is "nilcompiler"
+      item is "--no-bundle"
+      item is "--output"
+      item is "oculus-hello.nil"
+      item is "src/hello.mat"
+    end array
+    test is an array
+      item is "nilinterpreter"
+      item is "oculus-hello.nil"
+    end array
+  end object
+end object
