@@ -30,7 +30,7 @@ Install the [pinned guest SDK](https://github.com/exec-software/exec-anomalous/b
 and run these commands from the Anomalous repository root.
 
 ```sh
-python3 -I -B tools/source_units.py init oculus vesper/radeon vesper/edid vessels/atoma
+./setup.sh --components
 ./djinn run -- uniscreen-run
 ```
 
@@ -146,7 +146,7 @@ Oculus composites the canvas, desk cards, shadows, inlays, UNIBAR, hints,
 edge shading and pointer in order. Dragging a card makes the whole group
 translucent. Settings blurs the desk beneath its controls. The palette
 dims the desk. The CPU rasterizes the geometry, gradients and
-[proportional outline text](https://github.com/exec-software/exec-anomalous/blob/main/vessels/anomalous-workspace-service/src/uniscreen_outlines.md)
+[proportional outline text](https://github.com/exec-software/exec-anomalous-vessels-workspace-service/blob/main/src/uniscreen_outlines.md)
 into bounded rows. See the [Lambda comparison](https://github.com/exec-software/exec-anomalous/blob/main/notebook/Development/2026-12-27%20Lambda%20Rendering.md).
 
 Open **Settings → Display** to see the PCI adapter, renderer and scanout.
