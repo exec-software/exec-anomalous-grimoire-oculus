@@ -8,8 +8,9 @@ case "$mode" in run|smoke) ;; *) exit 2 ;; esac
 sdk=${NIL_SDK:-../.runtime/oculus-host}
 kit=${DIMENSION_DIR:-../../exec-anomalous-dimension}
 antimatter=${ANTIMATTER_DIR:-../../exec-antimatter-next}
-webview=${NILWEBVIEW_SRC:-../../exec-nil-framework-webview/src}
-web=${NILWEB_SRC:-../../exec-nil-framework-web/src}
+. ./scripts/nil-sources.sh
+webview=${NILWEBVIEW_SRC:-$(exec_anomalous_oculus_nil_sibling -webview)/src}
+web=${NILWEB_SRC:-$(exec_anomalous_oculus_nil_sibling -web)/src}
 provider=${NILWEBVIEW_PROVIDER:-"$(realpath "$sdk")/libnilwebview.so"}
 # Antimatter's interpreter must match its own standard library, independently
 # of the SDK compiling the WebView client.
@@ -31,7 +32,7 @@ for path in "$provider" "$sdk/nilcompiler" "$sdk/nilassembler" "$sdk/nillinker" 
         "$webview/nilwebview/mount.matrix" "$web/nilweb/template/render.matrix" \
         "$kit/code/anomalous.html/open.ny" \
         "$antimatter/scripts/serve.sh" "${ANTIMATTER_RENDERER_DIR:-"$antimatter/dist"}/index.html"; do
-    if [ ! -f "$path" ]; then echo "Missing $path. See oculus/README.md" >&2; exit 1; fi
+    if [ ! -f "$path" ]; then echo "Missing $path. See oculus/readme.md" >&2; exit 1; fi
 done
 if [ -n "${ANTIMATTER_RENDERER_DIR:-}" ]; then
     ANTIMATTER_RENDERER_DIR=$(realpath "$ANTIMATTER_RENDERER_DIR")

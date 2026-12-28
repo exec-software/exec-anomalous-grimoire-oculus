@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A nested Linux window only. The display ABI has its own runtime build.
+# The Linux preview loads its own display provider.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
@@ -25,14 +25,18 @@ elif [[ ${OCULUS_EPHEMERAL:-0} != 1 ]]; then
 fi
 if [[ $# == 2 ]]; then args+=("$2"); fi
 
-runtime=${NIL_ROOT:-../../exec-nil-framework-display-runtime}
-display=${DISPLAY_ROOT:-../../exec-nil-framework-display}
+. ./scripts/nil-sources.sh
+exec_anomalous_oculus_nil_tools
+display=${DISPLAY_ROOT:-$(exec_anomalous_oculus_nil_sibling -display)}
+[[ -d "$NIL_STDLIB_PATH" ]] || {
+    echo "Missing $NIL_STDLIB_PATH. Set NIL_SDK to an installed SDK or initialize the NIL source units under NIL_ROOT." >&2
+    exit 1
+}
 lambda=${LAMBDA_DIR:-../../exec-lambda}
 kit=${DIMENSION_DIR:-../../exec-anomalous-dimension}
 cleanup_sources=("${CLEANUP_DIR:-../vessels/cleanup}"/code/vessels/{cleanup,cleanup_host}.ny)
 installed=${LAMBDA_LINUX_DIR:-$lambda/build/linux}
-tools="$runtime/build/bin"
-export NIL_STDLIB_PATH="$runtime/nilstd/src" SDL_APP_NAME=Oculus
+export SDL_APP_NAME=Oculus
 backend=linux-nested
 if [[ -f "$display/build/linux-canvas.so" && ${OCULUS_CANVAS:-1} != 0 ]]; then backend=linux-canvas; fi
 for path in "$tools"/{nilcompiler,nilinterpreter} "$display/build/$backend.so" "${cleanup_sources[@]}" \
@@ -84,7 +88,7 @@ sources=("${cleanup_sources[@]}" "$display"/src/nildisplay/*.matrix "$kit"/code/
     "${upstream[@]}" "$presentation" "$dock" "src/oculus/lambda/scene_$scene_storage.ny"
     "$(./scripts/peak-adapter.sh "$lambda")"
     src/oculus/lambda/{core,instruments,glyphs,unibar,history,stage,connected,inspection,canvas,desk_actions,commands,tooltip,preferences,uniscreen,layout_record,profile,screen_linux}.ny)
-"$tools/nilcompiler" --quiet --no-bundle -I "$NIL_STDLIB_PATH" -I src -o "$out/screen.nil" "${sources[@]}"
+"$tools/nilcompiler" --quiet --no-bundle -I "$NIL_STDLIB_PATH" -I src -I "$display/src" -o "$out/screen.nil" "${sources[@]}"
 
 # Match Lambda's fixed package slots. Hold each shared receipt lock until
 # the screen exits. An absent or disabled package leaves its own slot empty.
