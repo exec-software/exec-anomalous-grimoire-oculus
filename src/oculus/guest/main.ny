@@ -61,6 +61,7 @@ const shortcut_clear: i64 = 71
 const shortcut_restore_start: i64 = 72
 # The thirteen per-row restore controls occupy 72 through 84.
 const first_grip: i64 = shortcut_restore_start + binding_count
+const split_grip: i64 = first_grip + 2
 const palette_rows: i64 = 8
 let* palette_scope: i64 = 64
 let* palette_parent: i64 = 0
@@ -75,6 +76,7 @@ let* preferred_timing: i64 = 0
 # Each desk owns a composition. The inlay, pointer and preferences
 # belong to the one Uniscreen above them.
 let* home: i64 = 0
+let* split_edge: i64 = 0
 let* left_bounds: i64 = 0
 let* right_bounds: i64 = 0
 let* other_snapshot: i64 = 0
@@ -82,7 +84,8 @@ let* other_right_bounds: i64 = 0
 let* anchor_x: i64 = 0
 let* anchor_y: i64 = 0
 
-# The first word holds the left rectangle and eight bits of desk state.
+# The first word holds the left rectangle, eight bits of desk state
+# and the ten-bit split edge. Home keeps the edge with its held stage.
 # The second holds the right rectangle. With one reversible edit,
 # either past or future owns history_right, never both.
 let* history_right: i64 = 0
@@ -96,7 +99,7 @@ let* wiring: i64 = 0
 
 fn exec_anomalous_oculus_desk_snapshot() -> i64
     let cards = left_bounds + (left_kind << 40) + (right_kind << 42)
-    return cards + (layout << 44) + (home << 46) + (selected << 47)
+    return cards + (layout << 44) + (home << 46) + (selected << 47) + (split_edge << 48)
 end fn
 
 # Swapping desks and replaying history use the same two-word restore.
@@ -109,6 +112,7 @@ fn exec_anomalous_oculus_desk_restore(saved: i64, peer: i64) -> i64
     layout = (saved >> 44) & 3
     home = (saved >> 46) & 1
     selected = (saved >> 47) & 1
+    split_edge = (saved >> 48) & 1023
     return previous_right
 end fn
 
@@ -160,6 +164,20 @@ fn exec_anomalous_oculus_desk_card_commit(index: i64, box: i64)
     selected = index
 end fn
 
+# Capture never mutates the stage. The release can include a last movement
+# or land outside the grip after a pane reached its minimum.
+fn exec_anomalous_oculus_desk_split_preview() -> i64
+    if pressed != split_grip then return split_edge end if
+    return exec_anomalous_oculus_card_divider(layout, split_edge, px - anchor_x, py - anchor_y)
+end fn
+
+fn exec_anomalous_oculus_desk_split_commit(edge: i64)
+    if edge == split_edge then return end if
+    let before = exec_anomalous_oculus_desk_snapshot()
+    split_edge = edge
+    exec_anomalous_oculus_desk_record(before, right_bounds)
+end fn
+
 fn exec_anomalous_oculus_desk_card_key(code: i64) -> i64
     let mut dx: i64 = 0
     let mut dy: i64 = 0
@@ -170,7 +188,10 @@ fn exec_anomalous_oculus_desk_card_key(code: i64) -> i64
     else return 0 end if
     if wiring != 0 then return 1 end if
     if holding != 0 then return 1 end if
-    if exec_anomalous_oculus_desk_free() == 0 then return 1 end if
+    if exec_anomalous_oculus_desk_free() == 0 then
+        exec_anomalous_oculus_desk_split_commit(exec_anomalous_oculus_card_divider(layout, split_edge, dx, dy))
+        return 1
+    end if
     exec_anomalous_oculus_desk_card_commit(selected, exec_anomalous_oculus_card_resize(exec_anomalous_oculus_desk_card_bounds(selected), dx, dy))
     return 1
 end fn
@@ -418,14 +439,19 @@ fn exec_anomalous_oculus_command_invoke(action: i64)
             exec_anomalous_oculus_desk_record(before, right_bounds)
         end if
     else if action <= action_next_shape then
-        if action != action_next_shape then home = 0 end if
-        if action == action_collapse then layout = 0
-        else if action == action_across then layout = 1
-        else if action == action_down then layout = 2
-        else if action == action_stage then layout = 3
-        else selected = 1 - selected end if
-        if action != action_next_shape then
+        if action == action_next_shape then selected = 1 - selected
+        else
+            home = 0
             wiring = 0
+            split_edge = 0
+            if action == action_collapse then layout = 0
+            else if action == action_across then
+                layout = 1
+                split_edge = stage_edge(0, split_width, 2, 1)
+            else if action == action_down then
+                layout = 2
+                split_edge = stage_edge(split_top, split_bottom - split_top, 2, 1)
+            else layout = 3 end if
             exec_anomalous_oculus_desk_record(before, right_bounds)
         end if
     else
@@ -866,19 +892,33 @@ fn exec_anomalous_oculus_desk_paint()
         exec_anomalous_oculus_desk_card_paint(selected, 46, 94, 932, 604)
         return
     end if
-    let mut i: i64 = 0
-    while i < 2 do
-        if layout == 1 then
-            let l = stage_edge(0, 1024, 2, i)
-            let r = stage_edge(0, 1024, 2, i + 1)
-            exec_anomalous_oculus_desk_card_paint(i, l + 16, 74, r - l - 32, 636)
-        else if layout == 2 then
-            let t = stage_edge(64, 648, 2, i)
-            let b = stage_edge(64, 648, 2, i + 1)
-            exec_anomalous_oculus_desk_card_paint(i, 46, t + 10, 932, b - t - 20)
+    let edge = exec_anomalous_oculus_desk_split_preview()
+    if layout == 1 then
+        exec_anomalous_oculus_desk_card_paint(0, split_side, 74, edge - 2 * split_side, 636)
+        exec_anomalous_oculus_desk_card_paint(1, edge + split_side, 74, split_width - edge - 2 * split_side, 636)
+        exec_anomalous_oculus_input_hit_region(edge - 8, 74, 17, 636, split_grip)
+        exec_anomalous_oculus_draw_layer(edge - 8, 74, 17, 636, 255)
+    else
+        exec_anomalous_oculus_desk_card_paint(0, 46, split_top + split_end, 932, edge - split_top - 2 * split_end)
+        exec_anomalous_oculus_desk_card_paint(1, 46, edge + split_end, 932, split_bottom - edge - 2 * split_end)
+        exec_anomalous_oculus_input_hit_region(46, edge - 8, 932, 17, split_grip)
+        exec_anomalous_oculus_draw_layer(46, edge - 8, 932, 17, 255)
+    end if
+    let mut tone = exec_anomalous_oculus_theme_dim()
+    let mut length: i64 = 44
+    if surface == 0 then
+        let mut target = hovered
+        if holding != 0 then target = pressed end if
+        if target == split_grip then
+            tone = exec_anomalous_oculus_theme_accent()
+            length = 68
         end if
-        i = i + 1
-    end while
+    end if
+    if layout == 1 then
+        exec_anomalous_oculus_draw_rounded(edge - 2, 392 - length / 2, 4, length, 2, tone)
+    else
+        exec_anomalous_oculus_draw_rounded(512 - length / 2, edge - 2, length, 4, 2, tone)
+    end if
 end fn
 
 fn exec_anomalous_oculus_shortcut_prefix(mods: i64) -> text
@@ -1935,9 +1975,36 @@ fn exec_anomalous_oculus_inlay_paint()
         "Up / Down     Enter to select     Esc to close") end if
 end fn
 
+# Rotate the double arrow with the stage. Keep it centred on the pointer,
+# even when the actual edge has stopped at the other pane's minimum.
+fn exec_anomalous_oculus_desk_split_cursor()
+    exec_anomalous_oculus_draw_layer(px - 12, py - 12, 25, 25, 255)
+    exec_anomalous_oculus_draw_rounded(px - 12, py - 12, 25, 25, 12, exec_anomalous_oculus_theme_field())
+    let ink = exec_anomalous_oculus_theme_ink()
+    let mut dir: i64 = -1
+    while dir <= 1 do
+        if layout == 1 then
+            let tip = px + dir * 8
+            exec_anomalous_oculus_draw_stroke(px, py, tip, py, ink)
+            exec_anomalous_oculus_draw_stroke(tip, py, tip - dir * 4, py - 4, ink)
+            exec_anomalous_oculus_draw_stroke(tip, py, tip - dir * 4, py + 4, ink)
+        else
+            let tip = py + dir * 8
+            exec_anomalous_oculus_draw_stroke(px, py, px, tip, ink)
+            exec_anomalous_oculus_draw_stroke(px, tip, px - 4, tip - dir * 4, ink)
+            exec_anomalous_oculus_draw_stroke(px, tip, px + 4, tip - dir * 4, ink)
+        end if
+        dir = dir + 2
+    end while
+end fn
+
 fn exec_anomalous_oculus_desk_card_cursor() -> i64
     let mut target = hovered
     if holding != 0 then target = pressed end if
+    if target == split_grip then
+        exec_anomalous_oculus_desk_split_cursor()
+        return 1
+    end if
     if target < first_grip then return 0 end if
     if target > first_grip + 1 then return 0 end if
     exec_anomalous_oculus_draw_layer(px - 10, py - 10, 21, 21, 255)
@@ -2044,6 +2111,11 @@ fn exec_anomalous_oculus_input_pointer_event(raw: i64)
         if exec_anomalous_oculus_tooltip_visible() == 1 then pointer_moved = 1 end if
         # Commit the same rectangle we painted, even when the pointer
         # reached a limit and is no longer inside the original grip.
+        if target == split_grip then
+            exec_anomalous_oculus_desk_split_commit(exec_anomalous_oculus_desk_split_preview())
+            pressed = 0
+            return
+        end if
         let card = exec_anomalous_oculus_desk_card_capture()
         if card >= 0 then
             exec_anomalous_oculus_desk_card_commit(card, exec_anomalous_oculus_desk_card_preview(card))

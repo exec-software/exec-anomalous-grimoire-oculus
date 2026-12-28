@@ -22,6 +22,23 @@ fn exec_anomalous_oculus_card_test_limits() -> i64
     return 0
 end fn
 
+fn exec_anomalous_oculus_card_test_divider() -> i64
+    let mut shift: i64 = -1023
+    while shift <= 1023 do
+        let x = exec_anomalous_oculus_card_divider(1, 512, shift, 767)
+        let y = exec_anomalous_oculus_card_divider(2, 388, -1023, shift)
+        if x < 267 or x > 757 or y < 314 or y > 462 then return 14 end if
+        if shift >= -245 and shift <= 245 and x != 512 + shift then return 15 end if
+        if shift >= -74 and shift <= 74 and y != 388 + shift then return 16 end if
+        if shift < -245 and x != 267 or shift > 245 and x != 757 then return 17 end if
+        if shift < -74 and y != 314 or shift > 74 and y != 462 then return 18 end if
+        shift = shift + 1
+    end while
+    if exec_anomalous_oculus_card_divider(0, 0, 25, 12) != 0 then return 19 end if
+    if exec_anomalous_oculus_card_divider(3, 0, 25, 12) != 0 then return 20 end if
+    return 0
+end fn
+
 fn main() -> i64
     let check = exec_anomalous_oculus_card_test_limits()
     if check != 0 then return check end if
@@ -37,5 +54,5 @@ fn main() -> i64
     let near = exec_anomalous_oculus_card_move(small, peer, 145, -11, 0)
     if near != exec_anomalous_oculus_card_bounds(207, 184, 320, 310) then return 12 end if
     if exec_anomalous_oculus_card_move(near, peer, 0, 0, 1) != near then return 13 end if
-    return 0
+    return exec_anomalous_oculus_card_test_divider()
 end fn

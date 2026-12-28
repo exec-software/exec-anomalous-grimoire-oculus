@@ -36,6 +36,26 @@ fn exec_anomalous_oculus_card_limit(value: i64, low: i64, high: i64) -> i64
     return value
 end fn
 
+# Split margins are inside each pane. Keep enough room for both instruments
+# and ignore travel along the divider. The edge is a surface coordinate.
+pub const split_side: i64 = 16
+pub const split_end: i64 = 10
+pub const split_top: i64 = 64
+pub const split_bottom: i64 = 712
+pub const split_width: i64 = 1024
+
+pub fn exec_anomalous_oculus_card_divider(layout: i64, edge: i64, dx: i64, dy: i64) -> i64
+    if layout == 1 then
+        let limit = card_min_width + 2 * split_side
+        return exec_anomalous_oculus_card_limit(edge + dx, limit, split_width - limit)
+    end if
+    if layout == 2 then
+        let limit = card_min_height + 2 * split_end
+        return exec_anomalous_oculus_card_limit(edge + dy, split_top + limit, split_bottom - limit)
+    end if
+    return edge
+end fn
+
 # Always take the displacement from the original press. A clamped preview
 # can be reversed without a jump, even after crossing the opposite corner.
 pub fn exec_anomalous_oculus_card_resize(box: i64, dx: i64, dy: i64) -> i64
