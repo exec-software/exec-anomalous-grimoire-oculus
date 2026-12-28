@@ -39,6 +39,50 @@ fn exec_anomalous_oculus_card_test_divider() -> i64
     return 0
 end fn
 
+fn exec_anomalous_oculus_card_test_layer(x: i64, y: i64, w: i64, h: i64, alpha: i64) -> i64
+    return exec_anomalous_oculus_card_bounds(x, y, w, h) + (alpha << 40)
+end fn
+
+fn exec_anomalous_oculus_card_test_tween() -> i64
+    # At step three, rounding the width independently would put the right
+    # edge a pixel beyond its expected position.
+    let start = exec_anomalous_oculus_card_test_layer(62, 195, 430, 398, 94)
+    let target = exec_anomalous_oculus_card_test_layer(16, 74, 480, 636, 234)
+    if exec_anomalous_oculus_card_tween(start, target, 0) != start then return 21 end if
+    if exec_anomalous_oculus_card_tween(start, target, 1) != exec_anomalous_oculus_card_test_layer(42, 143, 452, 500, 154) then return 22 end if
+    let sample = exec_anomalous_oculus_card_tween(start, target, 2)
+    if sample != exec_anomalous_oculus_card_test_layer(29, 108, 466, 569, 194) then return 23 end if
+    if exec_anomalous_oculus_card_tween(start, target, 3) != exec_anomalous_oculus_card_test_layer(22, 89, 473, 606, 216) then return 24 end if
+    if exec_anomalous_oculus_card_tween(start, target, 4) != exec_anomalous_oculus_card_test_layer(18, 80, 478, 625, 227) then return 25 end if
+    if exec_anomalous_oculus_card_tween(start, target, 5) != exec_anomalous_oculus_card_test_layer(16, 75, 480, 634, 233) then return 26 end if
+    if exec_anomalous_oculus_card_tween(start, target, 6) != target then return 27 end if
+    # Reverse from the displayed sample, including its partial opacity.
+    if exec_anomalous_oculus_card_tween(sample, start, 0) != sample then return 28 end if
+    if exec_anomalous_oculus_card_tween(sample, start, 1) != exec_anomalous_oculus_card_test_layer(43, 145, 451, 496, 151) then return 29 end if
+    if exec_anomalous_oculus_card_tween(sample, start, 6) != start then return 30 end if
+
+    let mut step: i64 = 0
+    let mut alpha: i64 = -1
+    while step <= 6 do
+        if exec_anomalous_oculus_card_tween(sample, sample, step) != sample then return 31 end if
+        if exec_anomalous_oculus_card_tween(0, 0, step) != 0 then return 32 end if
+        let shown = exec_anomalous_oculus_card_tween(0, target, step)
+        let hidden = exec_anomalous_oculus_card_tween(target, 0, step)
+        if (shown >> 40) <= alpha then return 33 end if
+        alpha = shown >> 40
+        if step == 0 and shown != 0 then return 34 end if
+        if step == 6 then
+            if shown != target or hidden != 0 then return 35 end if
+        else
+            if hidden + (alpha << 40) != target then return 36 end if
+        end if
+        # The returning card starts slightly inset around its own centre.
+        if step == 1 and shown != exec_anomalous_oculus_card_test_layer(18, 77, 476, 630, 101) then return 37 end if
+        step = step + 1
+    end while
+    return 0
+end fn
+
 fn main() -> i64
     let check = exec_anomalous_oculus_card_test_limits()
     if check != 0 then return check end if
@@ -54,5 +98,7 @@ fn main() -> i64
     let near = exec_anomalous_oculus_card_move(small, peer, 145, -11, 0)
     if near != exec_anomalous_oculus_card_bounds(207, 184, 320, 310) then return 12 end if
     if exec_anomalous_oculus_card_move(near, peer, 0, 0, 1) != near then return 13 end if
-    return exec_anomalous_oculus_card_test_divider()
+    let divider = exec_anomalous_oculus_card_test_divider()
+    if divider != 0 then return divider end if
+    return exec_anomalous_oculus_card_test_tween()
 end fn

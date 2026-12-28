@@ -97,6 +97,11 @@ let* other_future: i64 = 0
 let* snapping: i64 = 0
 let* wiring: i64 = 0
 
+# Temporary presentation state, never part of the desk or its history.
+let* motion_step: i64 = 0
+let* motion_left: i64 = 0
+let* motion_right: i64 = 0
+
 fn exec_anomalous_oculus_desk_snapshot() -> i64
     let cards = left_bounds + (left_kind << 40) + (right_kind << 42)
     return cards + (layout << 44) + (home << 46) + (selected << 47) + (split_edge << 48)
@@ -188,6 +193,7 @@ fn exec_anomalous_oculus_desk_card_key(code: i64) -> i64
     else return 0 end if
     if wiring != 0 then return 1 end if
     if holding != 0 then return 1 end if
+    motion_step = 0
     if exec_anomalous_oculus_desk_free() == 0 then
         exec_anomalous_oculus_desk_split_commit(exec_anomalous_oculus_card_divider(layout, split_edge, dx, dy))
         return 1
@@ -274,6 +280,13 @@ fn exec_anomalous_oculus_palette_control(action: i64)
     end if
 end fn
 
+# Drawer row IDs sit between two blocks of searchable commands.
+fn exec_anomalous_oculus_drawer_control(action: i64) -> i64
+    if action < drawer_edge_start then return 0 end if
+    if action > drawer_map then return 0 end if
+    return 1
+end fn
+
 # Binding results point to remap controls, including currently unavailable
 # commands. Ordinary results must still be executable on this desk.
 fn exec_anomalous_oculus_palette_rank(action: i64) -> i64
@@ -283,9 +296,7 @@ fn exec_anomalous_oculus_palette_rank(action: i64) -> i64
         return exec_anomalous_oculus_command_rank(exec_anomalous_oculus_shortcut_action(action - bind_start))
     end if
     if action < 1 then return 0 end if
-    if action >= drawer_edge_start then
-        if action != atoma_status then return 0 end if
-    end if
+    if exec_anomalous_oculus_drawer_control(action) == 1 then return 0 end if
     if palette_scope == palette_settings then
         if exec_anomalous_oculus_palette_settings_action(action) == 0 then return 0 end if
     end if
@@ -375,7 +386,7 @@ fn exec_anomalous_oculus_command_invoke(action: i64)
         conflict = 0
         return
     end if
-    if action >= drawer_edge_start then
+    if exec_anomalous_oculus_drawer_control(action) == 1 then
         if surface != drawer_settings then return end if
         if action > drawer_slide then return end if
         choice = action - drawer_edge_start
@@ -426,6 +437,7 @@ fn exec_anomalous_oculus_command_invoke(action: i64)
     else if action == canvas_motion then
         exec_anomalous_oculus_canvas_motion_toggle()
         ripple_age = 0
+    else if action == card_motion then exec_anomalous_oculus_card_motion_toggle()
     else if action == reset_bindings then
         exec_anomalous_oculus_inlay_open(action_category_shortcuts)
         choice = binding_count
@@ -470,6 +482,9 @@ fn exec_anomalous_oculus_command_invoke(action: i64)
     else if action == canvas_motion then
         surface = previous
         choice = 3
+    else if action == card_motion then
+        surface = previous
+        choice = 4
     end if
 end fn
 
@@ -782,13 +797,77 @@ fn exec_anomalous_oculus_canvas_paint()
     end while
 end fn
 
-fn exec_anomalous_oculus_desk_card_paint(index: i64, x: i64, y: i64, w: i64, h: i64)
+# Only changes of arrangement settle. Direct manipulation, keyboard
+# nudges and changes to a free card stay on the input frame.
+fn exec_anomalous_oculus_desk_arrangement() -> i64
+    if wiring != 0 then return -1 end if
+    if exec_anomalous_oculus_desk_free() == 1 then return 0 end if
+    if layout == 3 then return 3 + selected end if
+    return layout
+end fn
+
+fn exec_anomalous_oculus_desk_card_target(index: i64) -> i64
+    if exec_anomalous_oculus_desk_free() == 1 then return exec_anomalous_oculus_desk_card_preview(index) end if
+    if layout == 3 then
+        if index != selected then return 0 end if
+        return exec_anomalous_oculus_card_bounds(46, 94, 932, 604)
+    end if
+    let edge = exec_anomalous_oculus_desk_split_preview()
+    if layout == 1 then
+        if index == 0 then return exec_anomalous_oculus_card_bounds(split_side, 74, edge - 2 * split_side, 636) end if
+        return exec_anomalous_oculus_card_bounds(edge + split_side, 74, split_width - edge - 2 * split_side, 636)
+    end if
+    if index == 0 then return exec_anomalous_oculus_card_bounds(46, split_top + split_end, 932, edge - split_top - 2 * split_end) end if
+    return exec_anomalous_oculus_card_bounds(46, edge + split_end, 932, split_bottom - edge - 2 * split_end)
+end fn
+
+fn exec_anomalous_oculus_desk_card_layer(index: i64) -> i64
+    let mut target = exec_anomalous_oculus_desk_card_target(index)
+    if target != 0 then
+        let mut opacity: i64 = 234
+        if pressed == first_card + index then opacity = 191 end if
+        target = target + (opacity << 40)
+    end if
+    if motion_step == 0 then return target end if
+    let mut start = motion_left
+    if index == 1 then start = motion_right end if
+    return exec_anomalous_oculus_card_tween(start, target, motion_step)
+end fn
+
+fn exec_anomalous_oculus_desk_motion_advance()
+    motion_step = motion_step + 1
+    if motion_step == card_motion_steps then motion_step = 0 end if
+end fn
+
+fn exec_anomalous_oculus_desk_motion_after(old_desk: i64, previous: i64, left: i64, right: i64)
+    let current = exec_anomalous_oculus_desk_arrangement()
+    if desk != old_desk then motion_step = 0
+    else if surface != 0 then motion_step = 0
+    else if current < 0 then motion_step = 0
+    else if previous < 0 then motion_step = 0
+    else if exec_anomalous_oculus_card_motion_enabled() == 0 then motion_step = 0
+    else if current != previous then
+        # Reversing mid-flight starts at the visible rectangles and alpha.
+        motion_left = left
+        motion_right = right
+        motion_step = 1
+    else if motion_step != 0 then
+        # A continuous stream of real input must not starve the transition.
+        exec_anomalous_oculus_desk_motion_advance()
+    end if
+end fn
+
+fn exec_anomalous_oculus_desk_card_paint(index: i64)
+    let box = exec_anomalous_oculus_desk_card_layer(index)
+    if box == 0 then return end if
+    let x = exec_anomalous_oculus_card_x(box)
+    let y = exec_anomalous_oculus_card_y(box)
+    let w = exec_anomalous_oculus_card_width(box)
+    let h = exec_anomalous_oculus_card_height(box)
     let mut kind = left_kind
     if index == 1 then kind = right_kind end if
     exec_anomalous_oculus_input_hit_region(x, y, w, h, first_card + index)
-    let mut opacity: i64 = 234
-    if pressed == first_card + index then opacity = 191 end if
-    exec_anomalous_oculus_draw_layer(x, y, w, h, opacity)
+    exec_anomalous_oculus_draw_layer(x, y, w, h, box >> 40)
     exec_anomalous_oculus_draw_box(x, y, w, h, exec_anomalous_oculus_theme_field())
     let mut tone = exec_anomalous_oculus_theme_rule()
     if index == selected then tone = exec_anomalous_oculus_theme_accent() end if
@@ -798,6 +877,8 @@ fn exec_anomalous_oculus_desk_card_paint(index: i64, x: i64, y: i64, w: i64, h: 
     else if kind == 1 then exec_anomalous_oculus_instrument_session(x, y, w, h, events)
     else if kind == 2 then exec_anomalous_oculus_instrument_pointer(x, y, w, h, px, py)
     else if kind == 3 then exec_anomalous_oculus_instrument_keyboard(x, y, w, h, last_code) end if
+    if motion_step != 0 then return end if
+    if exec_anomalous_oculus_desk_free() == 1 then exec_anomalous_oculus_desk_card_grip(index, x, y, w, h) end if
 end fn
 
 # The guest exposes the routes it really consumes. Selecting a route
@@ -847,13 +928,7 @@ fn exec_anomalous_oculus_wiring_route(index: i64, kind: i64)
         exec_anomalous_oculus_command_title(workspace_tab + desk))
 end fn
 
-fn exec_anomalous_oculus_desk_card_free_paint(index: i64)
-    let box = exec_anomalous_oculus_desk_card_preview(index)
-    let x = exec_anomalous_oculus_card_x(box)
-    let y = exec_anomalous_oculus_card_y(box)
-    let w = exec_anomalous_oculus_card_width(box)
-    let h = exec_anomalous_oculus_card_height(box)
-    exec_anomalous_oculus_desk_card_paint(index, x, y, w, h)
+fn exec_anomalous_oculus_desk_card_grip(index: i64, x: i64, y: i64, w: i64, h: i64)
     if surface != 0 then return end if
     let right = x + w
     let bottom = y + h
@@ -881,26 +956,18 @@ fn exec_anomalous_oculus_desk_paint()
         exec_anomalous_oculus_wiring_route(1, right_kind)
         return
     end if
-    if exec_anomalous_oculus_desk_free() == 1 then
-        let mut front = exec_anomalous_oculus_desk_card_capture()
-        if front < 0 then front = selected end if
-        exec_anomalous_oculus_desk_card_free_paint(1 - front)
-        exec_anomalous_oculus_desk_card_free_paint(front)
-        return
-    end if
-    if layout == 3 then
-        exec_anomalous_oculus_desk_card_paint(selected, 46, 94, 932, 604)
-        return
-    end if
+    let mut front = exec_anomalous_oculus_desk_card_capture()
+    if front < 0 then front = selected end if
+    exec_anomalous_oculus_desk_card_paint(1 - front)
+    exec_anomalous_oculus_desk_card_paint(front)
+    if motion_step != 0 then return end if
+    if exec_anomalous_oculus_desk_free() == 1 then return end if
+    if layout == 3 then return end if
     let edge = exec_anomalous_oculus_desk_split_preview()
     if layout == 1 then
-        exec_anomalous_oculus_desk_card_paint(0, split_side, 74, edge - 2 * split_side, 636)
-        exec_anomalous_oculus_desk_card_paint(1, edge + split_side, 74, split_width - edge - 2 * split_side, 636)
         exec_anomalous_oculus_input_hit_region(edge - 8, 74, 17, 636, split_grip)
         exec_anomalous_oculus_draw_layer(edge - 8, 74, 17, 636, 255)
     else
-        exec_anomalous_oculus_desk_card_paint(0, 46, split_top + split_end, 932, edge - split_top - 2 * split_end)
-        exec_anomalous_oculus_desk_card_paint(1, 46, edge + split_end, 932, split_bottom - edge - 2 * split_end)
         exec_anomalous_oculus_input_hit_region(46, edge - 8, 932, 17, split_grip)
         exec_anomalous_oculus_draw_layer(46, edge - 8, 932, 17, 255)
     end if
@@ -1425,6 +1492,13 @@ fn exec_anomalous_oculus_drawer_preview(x: i64, y: i64)
     exec_anomalous_oculus_draw_rounded(x + exec_anomalous_oculus_drawer_handle_x() / 4 - 3, y + exec_anomalous_oculus_drawer_handle_y() / 4 - 3, 7, 7, 3, accent)
 end fn
 
+fn exec_anomalous_oculus_draw_toggle(x: i64, y: i64, enabled: i64)
+    let mut tone = exec_anomalous_oculus_theme_rule()
+    if enabled == 1 then tone = exec_anomalous_oculus_theme_accent() end if
+    exec_anomalous_oculus_draw_rounded(x, y, 38, 20, 10, tone)
+    exec_anomalous_oculus_draw_rounded(x + 3 + 18 * enabled, y + 3, 14, 14, 7, exec_anomalous_oculus_theme_field())
+end fn
+
 fn exec_anomalous_oculus_drawer_settings_paint()
     let dim = exec_anomalous_oculus_theme_dim()
     let ink = exec_anomalous_oculus_theme_ink()
@@ -1470,10 +1544,7 @@ fn exec_anomalous_oculus_drawer_settings_paint()
     exec_anomalous_oculus_input_hit_region(520, 388, 274, 52, drawer_slide)
     if choice == 5 then exec_anomalous_oculus_draw_border(520, 388, 274, 52, dim) end if
     exec_anomalous_oculus_text_label(532, 409, 13, ink, "Slide animation")
-    let mut toggle = rule
-    if exec_anomalous_oculus_drawer_motion() == 1 then toggle = accent end if
-    exec_anomalous_oculus_draw_rounded(744, 404, 38, 20, 10, toggle)
-    exec_anomalous_oculus_draw_rounded(747 + 18 * exec_anomalous_oculus_drawer_motion(), 407, 14, 14, 7, exec_anomalous_oculus_theme_field())
+    exec_anomalous_oculus_draw_toggle(744, 404, exec_anomalous_oculus_drawer_motion())
     let mut state = "Opens from the right"
     if exec_anomalous_oculus_drawer_folded() == 1 then state = "Opens in the UNIBAR"
     else if exec_anomalous_oculus_drawer_edge() == drawer_bottom then state = "Opens from the bottom"
@@ -1498,6 +1569,10 @@ fn exec_anomalous_oculus_palette_status(action: i64) -> text
     end if
     if action == action_category_display then return "1024 x 768" end if
     if action == action_category_shortcuts then return "13 KEYS" end if
+    if action == card_motion then
+        if exec_anomalous_oculus_card_motion_enabled() == 1 then return "ON" end if
+        return "OFF"
+    end if
     if action == canvas_motion then
         if exec_anomalous_oculus_canvas_motion_enabled() == 1 then return "ON" end if
         return "OFF"
@@ -1616,6 +1691,11 @@ fn exec_anomalous_oculus_inlay_row(action: i64)
             end if
         end if
     end if
+    if target == card_motion then
+        exec_anomalous_oculus_text_centred(730, y + 23, 11, tone, exec_anomalous_oculus_palette_status(target))
+        exec_anomalous_oculus_draw_toggle(760, y + 17, exec_anomalous_oculus_card_motion_enabled())
+        return
+    end if
     exec_anomalous_oculus_shortcut_keycap(target, 798, top + 1)
     if target == action_source_plain then
         if particles == 0 then
@@ -1672,7 +1752,7 @@ fn exec_anomalous_oculus_palette_arrow(action: i64, x: i64, y: i64, direction: i
     exec_anomalous_oculus_draw_stroke(x - 2 * direction, y + 17, x + 2 * direction, y + 13, tone)
 end fn
 
-# Each bit denotes an action ID (1..39 or 47) or binding slot (50..62).
+# Each bit denotes an action ID (1..39 or 47..48) or binding slot (50..62).
 # Score once per paint. Replay each rank in catalogue order.
 fn exec_anomalous_oculus_palette_emit(mask: i64)
     let mut bits = mask
@@ -1690,7 +1770,7 @@ fn exec_anomalous_oculus_palette_paint()
     let mut prefix: i64 = 0
     let mut other: i64 = 0
     let mut action: i64 = 1
-    let mut stop = atoma_status + 1
+    let mut stop = card_motion + 1
     if palette_scope == palette_keys then
         action = bind_start
         stop = bind_start + binding_count
@@ -1935,17 +2015,18 @@ fn exec_anomalous_oculus_inlay_paint()
         exec_anomalous_oculus_inlay_row(action_source_plain)
         exec_anomalous_oculus_inlay_row(action_source_field)
         exec_anomalous_oculus_inlay_row(canvas_motion)
+        exec_anomalous_oculus_inlay_row(card_motion)
         let mut theme = "Dark theme"
         if exec_anomalous_oculus_theme_light() == 1 then theme = "Light theme" end if
-        exec_anomalous_oculus_text_label(224, 465, 13, exec_anomalous_oculus_theme_ink(), theme)
-        let mut state = "Motion paused"
+        exec_anomalous_oculus_text_label(224, 525, 13, exec_anomalous_oculus_theme_ink(), theme)
+        let mut state = "Particle motion paused"
         if exec_anomalous_oculus_canvas_motion_enabled() == 1 then
-            state = "Motion enabled"
+            state = "Particle motion enabled"
             if particles == 0 then state = "Motion enabled for Particle field" end if
         end if
-        exec_anomalous_oculus_text_label(340, 465, 13, exec_anomalous_oculus_theme_ink(), state)
+        exec_anomalous_oculus_text_label(340, 525, 13, exec_anomalous_oculus_theme_ink(), state)
         exec_anomalous_oculus_text_label(
-            224, 489, 11, exec_anomalous_oculus_theme_dim(), "Applies to both desks for this session.")
+            224, 549, 11, exec_anomalous_oculus_theme_dim(), "Applies to both desks for this session.")
     end if
     exec_anomalous_oculus_draw_box(224, 645, 576, 1, exec_anomalous_oculus_theme_rule())
     if surface == drawer_settings then exec_anomalous_oculus_text_label(
@@ -2082,7 +2163,16 @@ fn exec_anomalous_oculus_input_pointer_event(raw: i64)
     if next == holding then return end if
     # A button may arrive with motion. Recompute the painted target before
     # capture or release, even when both edges come in a single input burst.
-    if previous != pos then exec_anomalous_oculus_surface_frame() end if
+    # Settle before capturing a card. The stationary UNIBAR can still
+    # redirect a transition from the current frame.
+    let mut refresh = previous - pos
+    if motion_step != 0 then
+        if py >= 33 then
+            motion_step = 0
+            refresh = 1
+        end if
+    end if
+    if refresh != 0 then exec_anomalous_oculus_surface_frame() end if
     if next == 1 then
         if exec_anomalous_oculus_tooltip_contains(px, py) == 0 then
             exec_anomalous_oculus_tooltip_clear()
@@ -2145,6 +2235,13 @@ fn exec_anomalous_oculus_input_wait() -> i64
     if surface == drawer_toggle then
         return exec_anomalous_vessel_workspace_input(exec_anomalous_oculus_drawer_pending())
     end if
+    if motion_step != 0 then
+        let event = exec_anomalous_vessel_workspace_input(1)
+        if event == -2 then
+            let changed = exec_anomalous_oculus_tooltip_elapsed(1, 0)
+        end if
+        return event
+    end if
     let cadence = exec_anomalous_oculus_canvas_wakes()
     while running == 1 do
         let mut wakes = exec_anomalous_oculus_tooltip_wakes()
@@ -2189,12 +2286,20 @@ fn main() -> i64
         exec_anomalous_oculus_surface_frame()
         let event = exec_anomalous_oculus_input_wait()
         if event == -2 then
+            if motion_step != 0 then
+                exec_anomalous_oculus_desk_motion_advance()
+                if motion_step != 0 then continue end if
+            end if
             if surface == drawer_toggle then exec_anomalous_oculus_drawer_advance()
             else if exec_anomalous_oculus_canvas_wakes() != 0 then
                 canvas_phase = (canvas_phase + 1) % 512
                 if ripple_age > 0 then ripple_age = (ripple_age + 1) % 20 end if
             end if
         else
+            let old_desk = desk
+            let previous = exec_anomalous_oculus_desk_arrangement()
+            let left = exec_anomalous_oculus_desk_card_layer(0)
+            let right = exec_anomalous_oculus_desk_card_layer(1)
             events = events + 1
             if event < 0 then
                 holding = 0
@@ -2206,6 +2311,8 @@ fn main() -> i64
                 last_code = event
                 exec_anomalous_oculus_input_keyboard(event)
             end if
+            if event < 0 then motion_step = 0
+            else exec_anomalous_oculus_desk_motion_after(old_desk, previous, left, right) end if
         end if
     end while
     return 0

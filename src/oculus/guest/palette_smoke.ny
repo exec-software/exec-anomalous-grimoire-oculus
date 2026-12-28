@@ -49,7 +49,7 @@ end fn
 fn exec_anomalous_oculus_palette_test_rank() -> i64
     # Every named action in the guest catalogue fits in a complete query.
     let mut action: i64 = 1
-    while action <= atoma_status do
+    while action <= card_motion do
         let title = exec_anomalous_oculus_command_title(action)
         if exec_anomalous_oculus_text_octet(title, 0) != 0 then
             exec_anomalous_oculus_palette_test_type(title)
@@ -81,10 +81,14 @@ fn exec_anomalous_oculus_palette_test_rank() -> i64
     if exec_anomalous_oculus_command_matches(action_source_field) != 1 then return 21 end if
     if exec_anomalous_oculus_command_matches(action_source_plain) != 0 then return 22 end if
     exec_anomalous_oculus_palette_test_type("Enable motion")
+    if exec_anomalous_oculus_command_matches(canvas_motion) != 1 then return 50 end if
+    exec_anomalous_oculus_palette_test_type("Enable particle motion")
     if exec_anomalous_oculus_command_rank(canvas_motion) != 1 then return 23 end if
     exec_anomalous_oculus_canvas_motion_toggle()
     if exec_anomalous_oculus_command_rank(canvas_motion) == 1 then return 24 end if
     exec_anomalous_oculus_palette_test_type("Pause motion")
+    if exec_anomalous_oculus_command_matches(canvas_motion) != 1 then return 51 end if
+    exec_anomalous_oculus_palette_test_type("Pause particle motion")
     if exec_anomalous_oculus_command_rank(canvas_motion) != 1 then return 25 end if
     exec_anomalous_oculus_canvas_motion_toggle()
     # The final letter alone distinguishes these full-width queries.
@@ -107,7 +111,8 @@ fn exec_anomalous_oculus_palette_test_settings() -> i64
     if exec_anomalous_oculus_palette_settings_action(action_source_field) != 1 then return 37 end if
     if exec_anomalous_oculus_palette_settings_action(canvas_motion) != 1 then return 38 end if
     if exec_anomalous_oculus_palette_settings_action(reset_bindings) != 1 then return 39 end if
-    # Only these ten entries belong in Settings. Check the remaining
+    if exec_anomalous_oculus_palette_settings_action(card_motion) != 1 then return 41 end if
+    # Only these eleven entries belong in Settings. Check the remaining
     # catalogue, private drawer controls and binding rows for leaks.
     let mut count: i64 = 0
     let mut action: i64 = 0
@@ -115,7 +120,23 @@ fn exec_anomalous_oculus_palette_test_settings() -> i64
         count = count + exec_anomalous_oculus_palette_settings_action(action)
         action = action + 1
     end while
-    if count != 10 then return 40 end if
+    if count != 11 then return 40 end if
+    return 0
+end fn
+
+fn exec_anomalous_oculus_palette_test_card_motion() -> i64
+    if exec_anomalous_oculus_card_motion_enabled() != 1 then return 42 end if
+    if exec_anomalous_oculus_shortcut_index(card_motion) != -1 then return 43 end if
+    exec_anomalous_oculus_palette_test_type("reduced motion")
+    if exec_anomalous_oculus_command_rank(card_motion) != 3 then return 44 end if
+    if exec_anomalous_oculus_command_matches(canvas_motion) != 0 then return 45 end if
+    exec_anomalous_oculus_card_motion_toggle()
+    if exec_anomalous_oculus_card_motion_enabled() != 0 then return 46 end if
+    if exec_anomalous_oculus_canvas_motion_enabled() != 0 then return 47 end if
+    exec_anomalous_oculus_palette_test_type("card motion")
+    if exec_anomalous_oculus_command_rank(card_motion) != 1 then return 48 end if
+    exec_anomalous_oculus_card_motion_toggle()
+    if exec_anomalous_oculus_card_motion_enabled() != 1 then return 49 end if
     return 0
 end fn
 
@@ -191,6 +212,8 @@ fn main() -> i64
     if rank != 0 then return rank end if
     let settings = exec_anomalous_oculus_palette_test_settings()
     if settings != 0 then return settings end if
+    let motion = exec_anomalous_oculus_palette_test_card_motion()
+    if motion != 0 then return motion end if
     let bindings = exec_anomalous_oculus_palette_test_bindings()
     if bindings != 0 then return bindings end if
     let symbols = exec_anomalous_oculus_palette_test_symbols()

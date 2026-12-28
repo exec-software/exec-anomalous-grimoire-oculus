@@ -86,3 +86,53 @@ pub fn exec_anomalous_oculus_card_move(box: i64, peer: i64, dx: i64, dy: i64, sn
         exec_anomalous_oculus_card_limit(x, card_left, card_right - w),
         exec_anomalous_oculus_card_limit(y, card_top, card_bottom - h), w, h)
 end fn
+
+# Antimatter's .lam-settling curve, cubic-bezier(.22,.61,.36,1).
+# Invert its time axis at sixths and round the resulting heights to 1/1024.
+# These are presentation steps. A guest wake has no fixed duration.
+pub const card_motion_steps: i64 = 6
+
+fn exec_anomalous_oculus_card_ease(step: i64) -> i64
+    if step == 1 then return 441 end if
+    if step == 2 then return 735 end if
+    if step == 3 then return 894 end if
+    if step == 4 then return 976 end if
+    return 1014
+end fn
+
+fn exec_anomalous_oculus_card_mix(a: i64, b: i64, progress: i64) -> i64
+    return (a * (1024 - progress) + b * progress + 512) / 1024
+end fn
+
+# Only a presented layer carries opacity in bits 40..47. Zero is absent.
+# Interpolate the four edges independently so shared edges round alike.
+pub fn exec_anomalous_oculus_card_tween(start: i64, target: i64, step: i64) -> i64
+    if step <= 0 then return start end if
+    if step >= card_motion_steps then return target end if
+    if start == target then return target end if
+    let progress = exec_anomalous_oculus_card_ease(step)
+    let opacity = exec_anomalous_oculus_card_mix(start >> 40, target >> 40, progress)
+    let mut a = start
+    let mut b = target
+    if target == 0 then b = start end if
+    if start == 0 then
+        # A returning instrument fades up from 98.5% about its own centre.
+        let w = exec_anomalous_oculus_card_width(b)
+        let h = exec_anomalous_oculus_card_height(b)
+        let dx = (w * 3 + 200) / 400
+        let dy = (h * 3 + 200) / 400
+        a = exec_anomalous_oculus_card_bounds(
+            exec_anomalous_oculus_card_x(b) + dx, exec_anomalous_oculus_card_y(b) + dy, w - 2 * dx, h - 2 * dy)
+    end if
+    let ax = exec_anomalous_oculus_card_x(a)
+    let ay = exec_anomalous_oculus_card_y(a)
+    let bx = exec_anomalous_oculus_card_x(b)
+    let by = exec_anomalous_oculus_card_y(b)
+    let x = exec_anomalous_oculus_card_mix(ax, bx, progress)
+    let y = exec_anomalous_oculus_card_mix(ay, by, progress)
+    let right = exec_anomalous_oculus_card_mix(
+        ax + exec_anomalous_oculus_card_width(a), bx + exec_anomalous_oculus_card_width(b), progress)
+    let bottom = exec_anomalous_oculus_card_mix(
+        ay + exec_anomalous_oculus_card_height(a), by + exec_anomalous_oculus_card_height(b), progress)
+    return exec_anomalous_oculus_card_bounds(x, y, right - x, bottom - y) + (opacity << 40)
+end fn
