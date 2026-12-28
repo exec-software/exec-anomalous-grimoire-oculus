@@ -521,9 +521,79 @@ fn exec_anomalous_oculus_test_resize() -> i32
     return errors
 end fn
 
+# Inspect the painted handle while the committed page remains at its old split.
+fn exec_anomalous_oculus_test_grip(s: Uniscreen, x: i32, y: i32) -> bool
+    let (scene, words) = screen_scene(s, Viewport { width: s.width, height: s.height,
+        utc_day: 0, utc_seconds: 0, pointer_x: -1, pointer_y: -1, dark: s.dark })
+    let mut i: i32 = 0
+    while i < primitive_count(scene)
+        if scene_cell(scene.kind, i) == draw_fill and scene_cell(scene.role, i) == role_accent
+            and scene_cell(scene.w, i) + scene_cell(scene.h, i) == 72
+            and scene_cell(scene.x, i) + scene_cell(scene.w, i) / 2 == x
+            and scene_cell(scene.y, i) + scene_cell(scene.h, i) / 2 == y then return true end if
+        i = i + 1
+    end while
+    return false
+end fn
+
+fn exec_anomalous_oculus_test_divider() -> i32
+    let s = new_screen()
+    let book = current_book(s)
+    press(s, "across")
+    screen_pointer(s, desk_press, 505, 400)
+    screen_pointer(s, desk_move, 984, 850)
+    let mut errors = expect("live split clamps without editing the saved stage",
+        book.stage.divider == 500 and exec_anomalous_oculus_test_grip(s, 765, 540))
+    screen_pointer(s, desk_move, 455, 300)
+    screen_key(s, 1002, true)
+    errors = errors + expect("returning from the limit keeps the original grab",
+        book.stage.divider == 500 and exec_anomalous_oculus_test_grip(s, 450, 540))
+    screen_pointer(s, desk_release, 633, 22)
+    errors = errors + expect("release above the desk uses the final x",
+        book.stage.divider == 628 and desktop_rect(book.stage.desk, desktop_layout(book.stage.desk), 1).x == 628)
+    screen_key(s, 1003, true)
+    screen_key(s, 1001, true)
+    press(s, "home")
+    press(s, "home")
+    errors = errors + expect("only left or right moves the held across split", book.stage.divider == 618)
+    screen_pointer(s, desk_press, 618, 350)
+    screen_pointer(s, desk_move, 392, 500)
+    screen_key(s, 27, false)
+    screen_pointer(s, desk_release, 391, 501)
+    errors = errors + expect("Escape discards a split preview", book.stage.divider == 618)
+    screen_pointer(s, desk_press, 618, 350)
+    screen_pointer(s, desk_move, 310, 690)
+    resize_screen(s, 1350, 768)
+    screen_pointer(s, desk_release, 310, 690)
+    errors = errors + expect("a new output invalidates a split press", book.stage.divider == 618)
+    screen_pointer(s, desk_press, 618, 350)
+    switch_to(s, "workspace")
+    press(s, "down")
+    screen_pointer(s, desk_press, 235, 536)
+    screen_pointer(s, desk_move, 945, 690)
+    errors = errors + expect("vertical preview accounts for the UNIBAR",
+        current_book(s).stage.divider == 540 and exec_anomalous_oculus_test_grip(s, 500, 694))
+    screen_pointer(s, desk_release, 14, 701)
+    screen_key(s, 1002, true)
+    screen_key(s, 1004, true)
+    switch_to(s, "time")
+    screen_pointer(s, desk_release, 250, 600)
+    errors = errors + expect("switching cancels capture and preserves both splits",
+        book.stage.divider == 618 and s.books[0].stage.divider == 715)
+    press(s, "across")
+    errors = errors + expect("a fresh split resets its divider", book.stage.divider == 500)
+    press(s, "stage")
+    screen_key(s, 1002, true)
+    press(s, "collapse")
+    errors = errors + expect("all stage sizing leaves the editable desk unchanged",
+        book.stage.mode == "" and placements(book, 2) and placements(s.books[0], 2)
+        and not can_replay(book.history, true) and not can_replay(s.books[0].history, true))
+    return errors
+end fn
+
 fn main() -> i32
     let errors = check_tabs() + check_reactor() + check_inlays() + check_drawer() + check_personal_profiles() + check_motion() + check_unibar() + check_relayout()
-    if errors + exec_anomalous_oculus_test_resize() != 0 then return 1 end if
+    if errors + exec_anomalous_oculus_test_resize() + exec_anomalous_oculus_test_divider() != 0 then return 1 end if
     println("oculus desks smoke passed")
     return 0
 end fn

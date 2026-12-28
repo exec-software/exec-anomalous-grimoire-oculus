@@ -51,6 +51,8 @@ pub struct Press
     revision: i32
     action: text
     in_bar: bool
+    grab: i32
+    preview: i32
 end struct
 
 pub struct Uniscreen
@@ -87,7 +89,7 @@ pub struct Uniscreen
 end struct
 
 fn idle_press() -> Press
-    return Press { id: "", generation: -1, revision: -1, action: "", in_bar: false }
+    return Press { id: "", generation: -1, revision: -1, action: "", in_bar: false, grab: 0, preview: 0 }
 end fn
 
 pub fn current_book(screen: Uniscreen) -> Workbench
@@ -604,6 +606,7 @@ fn target(s: Uniscreen, x: i32, y: i32) -> text
         # Use the same projection that painted the label for the hit test.
         if on_stage(book.stage) then
             if not book.lens.visible and access_hit(book.stage.desk, book.stage.names, x, y, s.width) then return "access" end if
+            if not book.lens.visible and exec_anomalous_oculus_stage_hit(book.stage, x, y) then return "divider" end if
         else
             if access_hit(book.desk, book.names, x, y, s.width) then return "access" end if
             if s.signal and not book.lens.visible and wiring_hit(book.desk, book.names, x, y, s.width) then return "wiring" end if
@@ -1101,6 +1104,15 @@ fn activate(s: Uniscreen, id: text)
     end if
 end fn
 
+# The press owns the proposed edge. Cancelling a press therefore also
+# discards its preview, including on a desk switch or an output change.
+fn exec_anomalous_oculus_stage_captured(s: Uniscreen, book: Workbench) -> bool
+    return s.armed.action == "divider" and s.armed.id == s.strip.active
+        and s.armed.generation == s.strip.generation and s.armed.revision == book.desk.page.revision
+        and on_stage(book.stage) and book.stage.second != "" and not book.lens.visible
+        and s.panel == "" and not s.access.visible and not book.ui.menu.visible
+end fn
+
 pub fn screen_pointer(s: Uniscreen, command: i32, x: i32, y: i32)
     let book = current_book(s)
     if s.access.visible then
@@ -1121,9 +1133,28 @@ pub fn screen_pointer(s: Uniscreen, command: i32, x: i32, y: i32)
         if not starts_with(hit, "tip.") and hit != "block" then s.tip = no_tip() end if
         if hit != "" then
             s.armed = Press { id: s.strip.active, generation: s.strip.generation,
-                revision: book.desk.page.revision, action: hit, in_bar: y < band(s.height) }
+                revision: book.desk.page.revision, action: hit, in_bar: y < band(s.height),
+                grab: 0, preview: 0 }
+            if hit == "divider" then
+                s.armed.grab = exec_anomalous_oculus_stage_axis(book.stage, x, y) - book.stage.divider
+                s.armed.preview = book.stage.divider
+            end if
             return
         end if
+    else if s.armed.action == "divider" then
+        if command == desk_cancel or not exec_anomalous_oculus_stage_captured(s, book) then
+            s.armed = idle_press()
+            return
+        end if
+        # Even the final event can carry a new position. Keep the offset
+        # from the original edge when reversing from a clamped preview.
+        let axis = bounded(exec_anomalous_oculus_stage_axis(book.stage, x, y), 1000)
+        if command == desk_move then s.armed.preview = axis - s.armed.grab
+        else if command == desk_release then
+            book.stage = exec_anomalous_oculus_stage_resize(book.stage, axis - s.armed.grab)
+            s.armed = idle_press()
+        end if
+        return
     else if s.armed.action != "" then
         if command == desk_release then
             let held = s.armed
@@ -1199,6 +1230,7 @@ fn bound_action(s: Uniscreen, key: i64, mods: i64) -> text
 end fn
 
 pub fn screen_chord(s: Uniscreen, key: i64, mods: i64)
+    if s.armed.action == "divider" and mods == 1 and key >= 1001 and key <= 1004 then return end if
     s.armed = idle_press()
     let shifted = mods % 2 == 1
     let book = current_book(s)
@@ -1308,16 +1340,20 @@ pub fn screen_chord(s: Uniscreen, key: i64, mods: i64)
         if id == "drawer" or (id == "shapes" and (s.panel == "activity" or s.panel == "shapes"))
             or (s.panel == "arrangements" and (id == "new" or id == "rename")) then activate(s, id) end if
     else if shifted and key >= 1001 and key <= 1004 then
-        # Shift+Arrow follows Lambda's keyboard sizing step. An open stage,
-        # a cable view or an active pointer capture owns its own geometry.
-        if book.lens.visible or on_stage(book.stage) or book.desk.drag != 0
-            or book.desk.selected == none_index then return end if
+        # Shift+Arrow adjusts the visible split or the focused free card.
+        if book.lens.visible or book.desk.drag != 0 then return end if
         let mut dx: i32 = 0
         let mut dy: i32 = 0
         if key == 1001 then dx = -10
         else if key == 1002 then dx = 10
         else if key == 1003 then dy = -10
         else dy = 10 end if
+        if on_stage(book.stage) then
+            let step = exec_anomalous_oculus_stage_axis(book.stage, dx, dy)
+            book.stage = exec_anomalous_oculus_stage_resize(book.stage, book.stage.divider + step)
+            return
+        end if
+        if book.desk.selected == none_index then return end if
         let (next, names) = desktop_input(book.desk, book.names, desk_resize, dx, dy)
         edited(book, next, names)
     else if key == 13 and not book.lens.visible and card_count(book.desk.page) == 0 then
@@ -1434,7 +1470,7 @@ fn describe_wiring(desk: Desktop, names: vec<text>) -> (Scene, vec<text>)
     return (out, words)
 end fn
 
-fn surface(s: Uniscreen, v: Viewport) -> (Scene, vec<text>)
+fn surface(s: Uniscreen, v: Viewport, stage: Stage) -> (Scene, vec<text>)
     if s.panel == "canvas" then
         return (fill(new_scene(1000, 1000), depth_surface, role_field, 0, 0, 1000, 1000), vec_new<text>())
     end if
@@ -1445,8 +1481,8 @@ fn surface(s: Uniscreen, v: Viewport) -> (Scene, vec<text>)
             let words = vec_new<text>()
             return (bar_caption(new_scene(1000, 1000), words, 20, 110, p.refusal, text_label, role_ink), words)
         end if
-        if on_stage(book.stage) then
-            return connected_stage(book.stage, book.desk, book.names, v, s.feed, book.wires, s.signal)
+        if on_stage(stage) then
+            return connected_stage(stage, book.desk, book.names, v, s.feed, book.wires, s.signal)
         end if
         let view = Viewport { width: v.width, height: v.height, dark: s.dark,
             utc_day: v.utc_day, utc_seconds: v.utc_seconds, pointer_x: v.pointer_x, pointer_y: v.pointer_y }
@@ -1462,10 +1498,10 @@ fn surface(s: Uniscreen, v: Viewport) -> (Scene, vec<text>)
         return (describe_launcher(drawn, words, view, book.ui), words)
     end if
     if book.lens.visible then
-        if on_stage(book.stage) then return describe_wiring(book.stage.desk, book.stage.names) end if
+        if on_stage(stage) then return describe_wiring(stage.desk, stage.names) end if
         return describe_wiring(book.desk, book.names)
     end if
-    if on_stage(book.stage) then return show_stage(book.stage, v) end if
+    if on_stage(stage) then return show_stage(stage, v) end if
     let bounds = rectangle_at(0, 0, v.width, v.height)
     let mouse = point { x: v.pointer_x as i64 * v.width / 1000, y: v.pointer_y as i64 * v.height / 1000 }
     if s.panel != "" or v.pointer_x < 0 or v.pointer_y < 0 then
@@ -1575,7 +1611,10 @@ end fn
 pub fn screen_scene(s: Uniscreen, v: Viewport) -> (Scene, vec<text>)
     resize_screen(s, v.width, v.height)
     let book = current_book(s)
-    let (scene, words) = surface(s, v)
+    let captured = exec_anomalous_oculus_stage_captured(s, book)
+    let mut stage = book.stage
+    if captured then stage = exec_anomalous_oculus_stage_resize(stage, s.armed.preview) end if
+    let (scene, words) = surface(s, v, stage)
     let mut access_key_name = "P"
     for binding in s.bindings
         if binding.id == "access" then access_key_name = shortcut_label(binding.key, binding.mods) end if
@@ -1590,6 +1629,11 @@ pub fn screen_scene(s: Uniscreen, v: Viewport) -> (Scene, vec<text>)
     let mut cover = desk_dock_height + 2
     if s.panel == "canvas" then cover = bottom end if
     let mut out = fill(scene, depth_surface, role_field, 0, 0, 1000, cover)
+    if s.panel != "canvas" and not book.lens.visible then
+        let hover = s.armed.action == "" and s.panel == "" and not s.access.visible and not book.ui.menu.visible
+            and exec_anomalous_oculus_stage_hit(stage, v.pointer_x, v.pointer_y)
+        out = exec_anomalous_oculus_stage_grip(out, stage, captured or hover)
+    end if
     out = line(out, depth_surface, role_line, 0, bottom, 1000, bottom, false)
     if book.lens.visible and s.panel == "" and not s.access.visible and offers_ports(book.desk, book.names)
         and (book.lens.source >= 0 or book.lens.note != "") then

@@ -13,5 +13,5 @@ and its own boot evidence. The Rust guest desktop remains separate.
 
 [The hosted NIL decision](docs/adr/0001-locate-hosted-nil-tools.md)
 covers installed SDKs and source checkouts. The Linux display checks on
-2026-12-28 used exec-nilf `7666887`, exec-nilf-display `baa82c5`,
+2026-12-28 used exec-nilf `0e84b4e`, exec-nilf-display `baa82c5`,
 exec-lambda `aa7f99a` and exec-anomalous-dimension `dfedc47`.

@@ -357,8 +357,8 @@ fn exec_anomalous_oculus_palette_keywords(action: i64) -> text
     if action == action_activity then return "status input events" end if
     if action == action_reactor then return "open applications modules atoms" end if
     if action == action_shapes then return "data cards" end if
-    if action == action_across then return "horizontal side by side" end if
-    if action == action_down then return "vertical stack" end if
+    if action == action_across then return "horizontal side by side divider" end if
+    if action == action_down then return "vertical stack divider" end if
     if action == action_stage then return "maximize focus" end if
     if action == action_collapse then return "collapse split" end if
     if action == snap_toggle then return "align edges" end if
@@ -474,8 +474,8 @@ pub fn exec_anomalous_oculus_command_detail(action: i64) -> text
     if action == atoma_status then return "Check the default agent's connection." end if
     if action == action_commands then return "Search the commands on this desk." end if
     if action == explore_unibar then return "Left or Right to browse, Tab for the related action." end if
-    if action == action_across then return "Divide the selected region left and right." end if
-    if action == action_down then return "Divide the selected region top and bottom." end if
+    if action == action_across then return "Drag the divider or use Shift + Left / Right." end if
+    if action == action_down then return "Drag the divider or use Shift + Up / Down." end if
     if action == action_stage then return "Give the selected card the full desk." end if
     if action == action_collapse then return "Release the cards from their arrangement." end if
     if action == action_next_shape then return "Move focus to the other card." end if

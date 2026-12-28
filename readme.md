@@ -62,6 +62,7 @@ Desks, the command palette, Reactor and Settings are on the right.
 | Desktop / Wiring | Switch between live cards and a read-only view of their input sources. Escape leaves Wiring. |
 | Left / Right, Enter | Select a region, then stage its card. |
 | Split icons, Home or H, Collapse | Split across or down. Home sets a stage aside and restores it. Collapse clears it. |
+| Divider | Drag the gap between two panes. Use **Shift+Left/Right** for side-by-side panes or **Shift+Up/Down** for a stack. |
 | Ctrl+K or Ctrl+Shift+P | Search commands, preferences and bindings. Use Up, Down and Enter or click a result. |
 | Atoma, in the command palette | See the default agent and its connection status. The native guest opens this view offline. |
 | R | Open Reactor and place a built-in instrument in the selected region. Selecting its neighbor swaps them. |
@@ -78,6 +79,13 @@ follow the proposed rectangle. Press **Escape** before release to cancel,
 or **Ctrl+Z** after release to undo. The minimum is 235 × 230 pixels.
 Both desks keep their own sizes for this session. Use **Home** to resize
 cards while a stage or split is set aside. Snap applies only to moves.
+
+Choose **Split across** and drag the centre grip. Geometry updates its
+width while Session takes the remaining space. **Shift+Left/Right** moves
+the divider ten pixels at a time. Press **Home** twice to return to that
+split. Choose **Split across** again to centre it. The same gestures work
+vertically in **Split down**. Releasing the divider records one change on
+the active desk. Press **Escape** before release to discard it.
 
 To remap a shortcut, open **Settings → Keyboard shortcuts**. Click a row
 or press **Enter**, then press the combination you want. Use A–Z, the top
@@ -179,7 +187,7 @@ See [dependencies](#dependencies) for SDK and Linux display requirements.
 | `./djinn run -- oculus-lambda-smoke` | Compiles the real exec-lambda controller and scene builder with Oculus, then compares interpreter and native results. |
 | `./djinn run -- oculus-desks-smoke` | Compares desk, Reactor, drawer and inlay behavior in the VM and native executable, including free card resize, cancellation and replay. |
 | `./djinn run -- oculus-commands-smoke` | Exercises Settings, Storage availability, command search, shortcut capture, conflicts and focus in the VM and native executable. |
-| `./djinn run -- oculus-lambda-stage-smoke` | Checks vertical and horizontal splits and Home after edits and removals. |
+| `./djinn run -- oculus-lambda-stage-smoke` | Checks divider bounds, exact stacked rows and Home after edits and removals. |
 | `./djinn run -- oculus-history-smoke` | Checks snapping, replay authorization, revision limits and undo branching. |
 | `./djinn run -- oculus-layout-smoke` | Compares VM and native layout round trips, migration from versions 1–3 and rejection of malformed records. |
 | `./djinn run -- oculus-profile-smoke` | Reopens private profiles in separate safe VM processes and checks committed card sizes, storage cleanup, schedules, shortcut changes, reset, fresh permissions, locking and corruption handling. |
@@ -219,6 +227,7 @@ to that live arrangement.
 | Home or H | Set the full-screen arrangement aside. The four loose cards light up. Press again to return. |
 | Lower-right grip or Shift+Arrow | Resize a free card with the pointer or adjust the selected card one axis at a time. Each key step is one percent of the corresponding desktop dimension. |
 | Split across or Split down | Show the selected card and a neighbor side by side or stacked. Stage shows one card. Collapse returns to the desk. |
+| Divider | Drag between the two cards or press Shift+Arrow along the split axis. Choose the same split again to centre it. |
 | Undo or Ctrl+Z, Redo or Ctrl+Shift+Z | Walk this desk's last 50 edits. Selecting a card and changing the stage leave history alone. |
 | Snap | Align facing edges while dragging. The cards remain independent. |
 | Desktop and Wiring or W | Show content or work with its ports on the same desk. Time and Workspace offer inspection only. |
@@ -252,6 +261,12 @@ The hosted desktop keeps card rectangles in thousandths of the desktop.
 The minimum is 235 × 230 in those units. Release the grip to commit one
 edit. **Escape**, switching desks or resizing the output cancels a pending
 drag. A saved profile restores committed sizes on the next launch.
+
+A [split divider](docs/adr/0002-adjust-split-stages.md) belongs to its
+temporary stage. **Home** restores its position on that desk. A divider
+step moves one percent of the full desktop dimension. Two cards keep
+their existing free rectangles, and the hosted edit history and saved
+profile stay unchanged. With one card, Stage has no divider.
 
 ### Find a command or setting
 

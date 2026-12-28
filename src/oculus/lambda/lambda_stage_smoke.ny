@@ -66,15 +66,28 @@ fn main() -> i32
     require(two.page.revision == 4 and ledger_length(two.policy) == 4 and vec_length(names) == before
         and value_at(two.page.card_x, 1) == x and cell_count(two.page) == 1 and two.selected == 1,
         "projection leaves live layout, selection, ledger and names untouched")
-    let held = choose_stage(down, two, names, "home")
+    let narrow = exec_anomalous_oculus_stage_resize(across, -30)
+    let wide = exec_anomalous_oculus_stage_resize(narrow, 1001)
+    require(bounds(across, 0, 0, 80, 500, 920) and bounds(narrow, 0, 0, 80, 235, 920)
+        and bounds(wide, 1, 765, 80, 235, 920), "preview does not alias another projection")
+    let raised_edge = exec_anomalous_oculus_stage_resize(down, 531)
+    require(raised_edge.divider == 531 and bounds(raised_edge, 0, 0, 80, 1000, 451)
+        and bounds(raised_edge, 1, 0, 531, 1000, 469), "stacked split maps back to the exact pointer row")
+    require(bounds(exec_anomalous_oculus_stage_resize(down, 0), 0, 0, 80, 1000, 230)
+        and bounds(exec_anomalous_oculus_stage_resize(down, 1000), 1, 0, 770, 1000, 230),
+        "the dock is outside both minimum heights")
+    require(exec_anomalous_oculus_stage_resize(single, 345).divider == 0
+        and not exec_anomalous_oculus_stage_hit(single, 1, 500), "single card has no split handle")
+    let held = choose_stage(raised_edge, two, names, "home")
     let (hidden, unused) = show_stage(held, v)
     require(on_stage(down) and not on_stage(held) and held.held and primitive_count(hidden) == 0
         and vec_length(unused) == 0, "Home hides the projection")
     let (raised, r) = desktop_input(two, names, desk_next, 0, 0)
     let resumed = choose_stage(held, raised, r, "home")
     require(resumed.mode == "down" and on_stage(resumed) and resumed.first == down.first
-        and resumed.second == down.second and instrument(resumed.desk, resumed.names, 0) == desk_geometry,
-        "Home retains the pair across a change of selection")
+        and resumed.second == down.second and bounds(resumed, 1, 0, 531, 1000, 469)
+        and instrument(resumed.desk, resumed.names, 0) == desk_geometry,
+        "Home retains the divider and pair across a change of selection")
     let (unfocused, u) = desktop_input(raised, r, desk_cancel, 0, 0)
     let top = choose_stage(free, unfocused, u, "stage")
     require(top.first == down.second and top.second == "", "unselected desk uses last in paint order")

@@ -12,6 +12,7 @@ import lambda.surface.desktop
 import lambda.surface.monitor
 import lambda.surface.reactor
 import oculus.lambda.uniscreen
+import oculus.lambda.stage
 import oculus.lambda.inspection
 import oculus.lambda.layout_record
 import oculus.lambda.commands
@@ -52,6 +53,14 @@ fn round_trip()
         and not initial.reduce_motion and initial.drawer.edge == "right" and initial.drawer.anchor == 750,
         "default settings and selection")
     let time = current_book(s)
+    time.stage = choose_stage(time.stage, time.desk, time.names, "across")
+    screen_pointer(s, desk_press, 500, 540)
+    screen_pointer(s, desk_move, 650, 520)
+    require(same(original, encode_layout(s).unwrap()), "divider preview is temporary")
+    screen_pointer(s, desk_release, 720, 520)
+    require(time.stage.divider == 720 and same(original, encode_layout(s).unwrap()),
+        "the committed split leaves the saved free layout unchanged")
+    time.stage = choose_stage(time.stage, time.desk, time.names, "collapse")
     let x = value_at(time.desk.page.card_x, 0)
     let y = value_at(time.desk.page.card_y, 0)
     input(time, desk_press, x + 15, y + 15)
