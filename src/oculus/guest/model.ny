@@ -28,10 +28,20 @@ pub const drawer_position: i64 = 44
 pub const drawer_slide: i64 = 45
 pub const drawer_map: i64 = 46
 pub const atoma_status: i64 = 47
+pub const card_motion: i64 = 48
 pub const bind_start: i64 = 50
 pub const binding_count: i64 = 13
 
 let* canvas_live: i64 = 0
+let* cards_animate: i64 = 1
+
+pub fn exec_anomalous_oculus_card_motion_enabled() -> i64
+    return cards_animate
+end fn
+
+pub fn exec_anomalous_oculus_card_motion_toggle()
+    cards_animate = 1 - cards_animate
+end fn
 
 pub fn exec_anomalous_oculus_canvas_motion_enabled() -> i64
     return canvas_live
@@ -52,6 +62,7 @@ pub fn exec_anomalous_oculus_command_title(action: i64) -> text
     if action == desk_list then return "Desks" end if
     if action == drawer_toggle then return "Drawer" end if
     if action == drawer_settings then return "Drawer settings" end if
+    if action == card_motion then return "Card motion" end if
     if action == canvas_motion then
         if canvas_live == 1 then return "Pause motion" end if
         return "Enable motion"
@@ -336,6 +347,7 @@ pub fn exec_anomalous_oculus_palette_settings_action(action: i64) -> i64
         if action <= action_source_field then return 1 end if
     end if
     if action == canvas_motion then return 1 end if
+    if action == card_motion then return 1 end if
     if action == drawer_settings then return 1 end if
     if action == reset_bindings then return 1 end if
     return 0
@@ -351,6 +363,7 @@ fn exec_anomalous_oculus_palette_keywords(action: i64) -> text
     if action == action_source_plain then return "solid canvas" end if
     if action == action_source_field then return "shader animated canvas background" end if
     if action == canvas_motion then return "animation particles drift ripple effects" end if
+    if action == card_motion then return "animate animation transitions layout reduced motion" end if
     if action == drawer_settings then return "edge position anchor slide panel" end if
     if action == reset_bindings then return "restore default bindings" end if
     if action == action_settings then return "preferences configure" end if
@@ -491,6 +504,10 @@ pub fn exec_anomalous_oculus_command_detail(action: i64) -> text
     if action == action_canvas then return "Choose a theme and a background." end if
     if action == action_source_plain then return "Use the Lambda field with a soft vignette." end if
     if action == action_source_field then return "Draw a field that responds to the pointer." end if
+    if action == card_motion then
+        if cards_animate == 1 then return "Turn off transitions between card layouts." end if
+        return "Turn on transitions between card layouts."
+    end if
     if action == canvas_motion then
         if canvas_live == 1 then return "Hold the particle field in place." end if
         return "Let the particle field drift and ripple on click."
