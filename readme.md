@@ -26,7 +26,7 @@ This example checks the language toolchain. It does not open a desktop.
 
 ## Boot the Uniscreen in Anomalous
 
-Install the [pinned guest SDK](https://github.com/exec-software/exec-anomalous/blob/main/docs/optional-runtime.md#uniscreen-guest)
+Install Clang 18 (the `clang-18` executable) and the [pinned guest SDK](https://github.com/exec-software/exec-anomalous/blob/main/docs/optional-runtime.md#uniscreen-guest)
 and run these commands from the Anomalous repository root.
 
 ```sh
@@ -145,7 +145,13 @@ bottom always opens upward. Turn off **Slide animation** for immediate
 opening. This setting is independent of particle motion. Search for
 `drawer` in the command palette to find both the drawer and its settings.
 
-Motion starts paused. Try **C → Enable motion → Escape** or search for
+Card motion starts on. Press **Enter** to stage the selected card, then
+**H** to bring both cards back. The instruments redraw as their bounds
+change. Dragging and Shift+Arrow follow input directly. To make layout
+changes immediate, turn off **Card motion** in **Canvas** or find it
+with **Ctrl+K**. Both desks share this [session preference](docs/adr/0003-settle-guest-card-layouts.md).
+
+Particle motion starts paused. Try **C → Enable particle motion → Escape** or search for
 **motion** in the palette. Both desks share the preference. The field
 holds still during a drag, in Wiring and under an inlay. Plain keeps the
 preference for the next time you choose Particle field.
@@ -167,7 +173,8 @@ descriptor for a single candidate. Unavailable means the guest could
 not establish a preference. Threshold's framebuffer stays active.
 
 The guest uses a fixed 1024 × 768 RGB8 output, a US set-1 keyboard and a
-relative pointer. It redraws on input and during enabled particle motion.
+relative pointer. It redraws on input, during short transitions and while
+particle motion is active.
 GPU shaders, image and movie providers,
 persistent profiles, editing connections and the server-backed HTML control are outside
 this guest profile. The controls below describe the Linux targets.
