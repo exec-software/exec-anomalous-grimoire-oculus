@@ -51,3 +51,4 @@ jobs:
       - name: Check the Linux launch scripts
         run: |
           for script in scripts/*.sh; do bash -n "$script"; done
+          sh tests/nil-sources.sh

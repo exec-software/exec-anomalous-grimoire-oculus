@@ -30,7 +30,7 @@ Install the [pinned guest SDK](https://github.com/exec-software/exec-anomalous/b
 and run these commands from the Anomalous repository root.
 
 ```sh
-git submodule update --init vesper/radeon vesper/edid vessels/atoma
+python3 -I -B tools/source_units.py init oculus vesper/radeon vesper/edid vessels/atoma
 ./djinn run -- uniscreen-run
 ```
 
@@ -455,7 +455,24 @@ provider and host application installations. These are optional external
 integrations. A checkout of this repository alone supplies the composition
 code and standalone examples. It does not include the desktop applications.
 
-Use sibling checkouts by default. The overrides below accept absolute paths.
+For the Linux preview, choose an installed SDK with `NIL_SDK`, or set
+`NIL_ROOT` to a built framework checkout. An explicit `NIL_ROOT` takes
+precedence. The source layout uses `nilstd/src` and either `build/bin`
+or `build/cmake/bin`. To populate a new checkout, clone
+[exec-nilf](https://github.com/exec-software/exec-nilf) with
+`--recurse-submodules`. In an existing checkout run
+`git submodule update --init --recursive` before building.
+
+Initialize the hosted cleanup service from the Anomalous root with
+`python3 -I -B tools/source_units.py init vessels/cleanup`.
+
+The preview needs a display provider with the Linux targets. Build
+`build/linux-nested.so` in the provider checkout. For the animated canvas,
+the tested `frame-layers` branch also provides `build/linux-canvas.so`.
+The launchers use sibling checkouts by default and still recognize
+`exec-nil-framework-display-runtime` and the old `exec-nil-framework-*`
+directories when their new counterparts are absent.
+The overrides below accept absolute paths.
 
 | Override | Expected source |
 | --- | --- |
@@ -463,8 +480,8 @@ Use sibling checkouts by default. The overrides below accept absolute paths.
 | `CLEANUP_DIR` | Alternate checkout of exec-anomalous-vessels-cleanup. Defaults to the pinned `vessels/cleanup` package. |
 | `LAMBDA_LINUX_DIR` | Trusted installation containing Lambda's package verifier, approvals, supervisor and packages. Defaults to `$LAMBDA_DIR/build/linux`. |
 | `DIMENSION_DIR` | exec-anomalous-dimension with `anomalous.application`, `anomalous.html`, `anomalous.desk` and `anomalous.settings` |
-| `NIL_ROOT` and `DISPLAY_ROOT` | Source trees for the display runtime and provider. Only the Uniscreen targets use these. |
-| `NILWEB_SRC` and `NILWEBVIEW_SRC` | The respective source directories of exec-nil-framework-web and exec-nil-framework-webview |
+| `NIL_ROOT` and `DISPLAY_ROOT` | Built exec-nilf source checkout and exec-nilf-display provider with Linux support. Only the Uniscreen targets use these. |
+| `NILWEB_SRC` and `NILWEBVIEW_SRC` | The respective source directories of exec-nilf-web and exec-nilf-webview |
 | `NILWEBVIEW_PROVIDER` | Trusted absolute path to the Linux GTK4 and WebKitGTK 6 provider. Defaults to `libnilwebview.so` in the host SDK. |
 | `ANTIMATTER_DIR` | exec-antimatter-next with its pinned NIL backend dependencies and a built Lambda renderer |
 | `ANTIMATTER_SERVER_INTERPRETER` | Interpreter built from the server’s pinned NIL sources. Independent of the client SDK. |

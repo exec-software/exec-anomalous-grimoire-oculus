@@ -10,3 +10,8 @@ provider revisions, exercise desktop launch and teardown on a fresh profile,
 and verify input and layout round trips through both interpreted and native
 routes. Guest presentation requires an application profile, a display provider
 and its own boot evidence. The Rust guest desktop remains separate.
+
+[The hosted NIL decision](docs/adr/0001-locate-hosted-nil-tools.md)
+covers installed SDKs and source checkouts. The Linux display checks on
+2026-12-28 used exec-nilf `7666887`, exec-nilf-display `baa82c5`,
+exec-lambda `aa7f99a` and exec-anomalous-dimension `dfedc47`.
