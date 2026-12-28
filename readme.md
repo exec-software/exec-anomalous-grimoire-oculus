@@ -24,6 +24,146 @@ nilinterpreter oculus-hello.nil
 Expected output is `Oculus: hello from the shared Anomalous runtime`.
 This example checks the language toolchain. It does not open a desktop.
 
+## Boot the Uniscreen in Anomalous
+
+Install the [pinned guest SDK](https://github.com/exec-software/exec-anomalous/blob/main/docs/optional-runtime.md#uniscreen-guest)
+and run these commands from the Anomalous repository root.
+
+```sh
+git submodule update --init vesper/radeon vesper/edid vessels/atoma
+./djinn run -- uniscreen-run
+```
+
+The build links the Ny presenter and Matrix split calculation into a
+freestanding ring-3 workspace service. QEMU boots `build/uniscreen-dev.img`
+through Threshold. Use `./djinn run -- uniscreen-image` to build only.
+Use `./djinn run -- uniscreen-smoke` to exercise keyboard, mouse, scanout
+and shell recovery without a display. The earlier Workspace demo uses
+`./djinn run -- workspace-run`. For the Linux preview, use
+`./djinn run -- oculus-uniscreen`.
+
+The **Workspace** desk starts with Geometry and Session. The **Input**
+desk shows the pointer and last keyboard make code. Session counts events
+delivered to the presenter after motion coalescing. The UNIBAR names the
+selected instrument. Hover over a tool to see its name and current binding.
+The 33-pixel UNIBAR groups Home, history, Snap and the four arrangement
+tools on the left. Desk tabs sit in the middle. Desktop, Wiring, Activity,
+Desks, the command palette, Reactor and Settings are on the right.
+
+| Guest control | Action |
+| --- | --- |
+| / | Explore the UNIBAR. Left and Right browse controls, Tab chooses a related action, Enter runs it and Escape dismisses. |
+| Tab or a desk tab | Switch between independent compositions. |
+| Click or drag a loose card | Select or move it. Escape or switching desks cancels a drag. |
+| Lower-right grip | Drag to resize a free card. The opposite corner stays put. The header shows the proposed size in pixels until release. |
+| Shift+Arrow | Resize the selected free card by 10 pixels. Right and Down grow it. Left and Up shrink it. |
+| Snap cards | Align a dragged card to its neighbour's top or adjoining edge. A click alone keeps its position. |
+| Ctrl+Z / Ctrl+Y | Undo or redo the last drag, placement or arrangement on the active desk. Each desk holds one edit. |
+| Desktop / Wiring | Switch between live cards and a read-only view of their input sources. Escape leaves Wiring. |
+| Left / Right, Enter | Select a region, then stage its card. |
+| Split icons, Home or H, Collapse | Split across or down. Home sets a stage aside and restores it. Collapse clears it. |
+| Ctrl+K or Ctrl+Shift+P | Search commands, preferences and bindings. Use Up, Down and Enter or click a result. |
+| Atoma, in the command palette | See the default agent and its connection status. The native guest opens this view offline. |
+| R | Open Reactor and place a built-in instrument in the selected region. Selecting its neighbor swaps them. |
+| A or I | Inspect the current shapes, event count, pointer and last make code. |
+| S | Open Appearance, Keyboard shortcuts, Display or Drawer settings. |
+| D | Open or close the drawer. Select a tool with the pointer or Up, Down and Enter. |
+| C or T | Open Canvas to choose a background and motion, or press T to switch theme. |
+| M | Enable or pause particle drift. Click empty canvas to send a ripple through the field. |
+| Escape | Cancel shortcut capture, dismiss an inlay or leave a stage. |
+| Q from the desk | Return to the bootstrap shell. Type `desktop` and press Enter for a fresh session. |
+
+Try dragging the two diagonal lines on **Geometry**. Its map and readings
+follow the proposed rectangle. Press **Escape** before release to cancel,
+or **Ctrl+Z** after release to undo. The minimum is 235 × 230 pixels.
+Both desks keep their own sizes for this session. Use **Home** to resize
+cards while a stage or split is set aside. Snap applies only to moves.
+
+To remap a shortcut, open **Settings → Keyboard shortcuts**. Click a row
+or press **Enter**, then press the combination you want. Use A–Z, the top
+row digits, backtick or slash with optional **Shift**, **Ctrl** or **Alt**.
+Shift can accompany Ctrl or Alt. Bare **/**, **Ctrl+Shift+P** and
+combinations with both Ctrl and Alt are reserved. The guest uses US base
+keys, so the shifted number 1 appears as **Shift + 1**.
+
+| While editing shortcuts | Result |
+| --- | --- |
+| **Escape** during capture | Keep the old binding. If a combination is taken, the editor names its owner and waits for another. |
+| **Delete** or **Clear** during capture | Remove that command's shortcut. The command stays in the catalogue. |
+| **Ctrl+Backspace** on a row or click the return arrow beside its original key | Restore that default if it is free. |
+| **Reset shortcuts** | Review the pending reset. Press **Y** or click **Reset all** to restore all thirteen defaults. **Escape** or **Cancel** keeps your changes. |
+
+**Ctrl+Shift+P** opens the palette from a desk even if its editable
+binding has been cleared. Changes apply to both desks for this session.
+
+Try **/** or search for **Explore UNIBAR** in the palette. Exploration
+starts on Activity with a live event count. Press **Right** four times
+to reach Settings, then **Tab → Enter** to open **Personalize canvas**.
+With a pointer, pause over Settings and move into the same row to click
+it. You can cross another icon briefly without losing the tooltip. The
+delay follows guest idle wakes and varies with the machine.
+
+In Settings, click **Find a setting** or press **/**. Try `screen resolution`
+to find Display or `remap keys` to open Keyboard shortcuts. The palette
+accepts up to 24 letters and spaces. Words can appear in any order across
+titles, groups and keywords. Exact titles come first, followed by prefixes.
+
+| Palette scope | What Enter does |
+| --- | --- |
+| All | Run the selected command on this desk. |
+| Settings | Open a preference page or apply the selected setting. |
+| Keys | Start editing the selected binding, even when its command is unavailable. |
+
+Click a scope or press **/** to cycle through them with the same query.
+**Tab** and **Shift+Tab** move through results. **Left** and **Right** or the
+footer arrows page through longer lists. **Escape** or a click outside
+returns to the Settings page and row where you started.
+
+In **Keyboard shortcuts**, **/** starts in **Keys**. Search for `key d`,
+select Drawer, press **Enter**, then **Ctrl+Shift+1**. Look up `key 1`
+to see every binding on that base key. Try `unbound` to find cleared
+shortcuts. Immediately after typing `key `, slash completes `key /`
+instead of cycling the scope.
+
+The drawer starts three quarters down the right edge. Press **D**, then
+**Up** and **Enter** to reach **Drawer settings**. Drag anywhere on the
+miniature desktop to place the drawer. You can also select an edge and drag
+the position slider. **Left** and **Right** move by 25 percentage points.
+Hold **Shift** for steps of 0.1 percentage point.
+
+The top edge and the upper half of either side put the drawer in the
+UNIBAR, just before Activity. At exactly 50% it stays on the side. The
+bottom always opens upward. Turn off **Slide animation** for immediate
+opening. This setting is independent of particle motion. Search for
+`drawer` in the command palette to find both the drawer and its settings.
+
+Motion starts paused. Try **C → Enable motion → Escape** or search for
+**motion** in the palette. Both desks share the preference. The field
+holds still during a drag, in Wiring and under an inlay. Plain keeps the
+preference for the next time you choose Particle field.
+
+Oculus composites the canvas, desk cards, shadows, inlays, UNIBAR, hints,
+edge shading and pointer in order. Dragging a card makes the whole group
+translucent. Settings blurs the desk beneath its controls. The palette
+dims the desk. The CPU rasterizes the geometry, gradients and
+[proportional outline text](https://github.com/exec-software/exec-anomalous/blob/main/vessels/anomalous-workspace-service/src/uniscreen_outlines.md)
+into bounded rows. See the [Lambda comparison](https://github.com/exec-software/exec-anomalous/blob/main/notebook/Development/2026-12-27%20Lambda%20Rendering.md).
+
+Open **Settings → Display** to see the PCI adapter, renderer and scanout.
+[Vesper Radeon](https://github.com/exec-software/exec-anomalous-vesper-radeon)
+is the AMD display familiar. Its discovery code runs inside the guest.
+QEMU normally exposes its own VGA adapter. Multiple candidates leave the
+association unresolved. [Vesper EDID](https://github.com/exec-software/exec-anomalous-vesper-edid)
+shows the monitor's preferred timing when firmware supplies a supported
+descriptor for a single candidate. Unavailable means the guest could
+not establish a preference. Threshold's framebuffer stays active.
+
+The guest uses a fixed 1024 × 768 RGB8 output, a US set-1 keyboard and a
+relative pointer. It redraws on input and during enabled particle motion.
+GPU shaders, image and movie providers,
+persistent profiles, editing connections and the server-backed HTML control are outside
+this guest profile. The controls below describe the Linux targets.
+
 ## Choose a host target
 
 For the integrated commands, use an Anomalous revision that mounts this
@@ -37,12 +177,12 @@ See [dependencies](#dependencies) for SDK and Linux display requirements.
 | --- | --- |
 | `./djinn run -- oculus-all-smoke` | Runs all 16 standalone Matrix suites. |
 | `./djinn run -- oculus-lambda-smoke` | Compiles the real exec-lambda controller and scene builder with Oculus, then compares interpreter and native results. |
-| `./djinn run -- oculus-desks-smoke` | Compares desk, Reactor, drawer and inlay behavior in the VM and native executable. |
+| `./djinn run -- oculus-desks-smoke` | Compares desk, Reactor, drawer and inlay behavior in the VM and native executable, including free card resize, cancellation and replay. |
 | `./djinn run -- oculus-commands-smoke` | Exercises Settings, Storage availability, command search, shortcut capture, conflicts and focus in the VM and native executable. |
 | `./djinn run -- oculus-lambda-stage-smoke` | Checks vertical and horizontal splits and Home after edits and removals. |
 | `./djinn run -- oculus-history-smoke` | Checks snapping, replay authorization, revision limits and undo branching. |
 | `./djinn run -- oculus-layout-smoke` | Compares VM and native layout round trips, migration from versions 1–3 and rejection of malformed records. |
-| `./djinn run -- oculus-profile-smoke` | Reopens private profiles in separate safe VM processes and checks storage cleanup, schedules, shortcut changes, reset, fresh permissions, locking and corruption handling. |
+| `./djinn run -- oculus-profile-smoke` | Reopens private profiles in separate safe VM processes and checks committed card sizes, storage cleanup, schedules, shortcut changes, reset, fresh permissions, locking and corruption handling. |
 | `./djinn run -- oculus-uniscreen` | Opens the Ny desktop preview in a single resizable Linux display. |
 | `./djinn run -- oculus-uniscreen-smoke` | Presents one Uniscreen frame through the nested display provider and exits. |
 | `./djinn run -- oculus-canvas` | Opens the full canvas with its controls using the optional Linux provider. |
@@ -77,6 +217,7 @@ to that live arrangement.
 | Tab or Shift+Tab | Switch desks. In Wiring, Tab visits ports and Shift+Tab switches desks. A switch cancels any unfinished drag. |
 | R | Browse the Reactor. Type to search, use arrows to select and Enter to open or place. Drag a package to place its layout. |
 | Home or H | Set the full-screen arrangement aside. The four loose cards light up. Press again to return. |
+| Lower-right grip or Shift+Arrow | Resize a free card with the pointer or adjust the selected card one axis at a time. Each key step is one percent of the corresponding desktop dimension. |
 | Split across or Split down | Show the selected card and a neighbor side by side or stacked. Stage shows one card. Collapse returns to the desk. |
 | Undo or Ctrl+Z, Redo or Ctrl+Shift+Z | Walk this desk's last 50 edits. Selecting a card and changing the stage leave history alone. |
 | Snap | Align facing edges while dragging. The cards remain independent. |
@@ -106,6 +247,11 @@ opens its usual inlay. The **Stage** and **Split** controls present temporary
 views. Use **Home** to edit the free desk while holding a stage. Session
 readings on a stage describe that temporary layout. Activity reports on the
 underlying desk.
+
+The hosted desktop keeps card rectangles in thousandths of the desktop.
+The minimum is 235 × 230 in those units. Release the grip to commit one
+edit. **Escape**, switching desks or resizing the output cancels a pending
+drag. A saved profile restores committed sizes on the next launch.
 
 ### Find a command or setting
 
@@ -327,6 +473,10 @@ Use sibling checkouts by default. The overrides below accept absolute paths.
 The host compiles matching sources directly. Use a Dimension build
 with command, shortcut, shape and settings support. The launcher recognizes
 both array and vector scene storage and selects the corresponding adapter.
+The host selects the Peak adapter from the source signature. A stage-aware
+Lambda receives the explicit stage flag. Older checkouts keep the original
+call. History replay initializes transient selection and Home state through
+Lambda’s own desktop constructor.
 Persistent settings run in the safe VM because the tested native
 backend cannot yet decode the binary settings snapshot with `text.from_bytes`.
 The layout codec and desk controls run in both modes.
@@ -343,6 +493,10 @@ result. It provides no authentication guarantee.
 - The [Core adapter](src/oculus/lambda/core.ny) projects up to 64 cards,
   including split and picture-in-picture stage views. A captured drag keeps
   its grab offset. Only release commits a placement through Lambda policy.
+  The build selects the [catalogue adapter](src/oculus/lambda/dock_catalogue.ny)
+  when Lambda supplies `unibar_actions.ny` and the
+  [fixed-strip adapter](src/oculus/lambda/dock_legacy.ny) with older sources.
+  Both pass card gestures to the same Lambda desktop controller.
 - The [instrument presenter](src/oculus/lambda/instruments.ny) keeps the
   scene and transient labels together. Each desk retains a Lambda launcher.
   The presenter accounts for the Reactor, calendar, clock, geometry,

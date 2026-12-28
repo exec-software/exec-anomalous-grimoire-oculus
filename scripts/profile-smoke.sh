@@ -26,6 +26,11 @@ read_only() {
 
 directory='' run ephemeral
 (
+    directory="$work/resize profile"
+    run resize
+    read_only resized
+)
+(
     directory="$work/storage profile"
     run storage
     run schedule
