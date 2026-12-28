@@ -193,6 +193,7 @@ fn exec_anomalous_oculus_desk_card_key(code: i64) -> i64
     else return 0 end if
     if wiring != 0 then return 1 end if
     if holding != 0 then return 1 end if
+    motion_step = 0
     if exec_anomalous_oculus_desk_free() == 0 then
         exec_anomalous_oculus_desk_split_commit(exec_anomalous_oculus_card_divider(layout, split_edge, dx, dy))
         return 1
@@ -833,6 +834,11 @@ fn exec_anomalous_oculus_desk_card_layer(index: i64) -> i64
     return exec_anomalous_oculus_card_tween(start, target, motion_step)
 end fn
 
+fn exec_anomalous_oculus_desk_motion_advance()
+    motion_step = motion_step + 1
+    if motion_step == card_motion_steps then motion_step = 0 end if
+end fn
+
 fn exec_anomalous_oculus_desk_motion_after(old_desk: i64, previous: i64, left: i64, right: i64)
     let current = exec_anomalous_oculus_desk_arrangement()
     if desk != old_desk then motion_step = 0
@@ -845,6 +851,9 @@ fn exec_anomalous_oculus_desk_motion_after(old_desk: i64, previous: i64, left: i
         motion_left = left
         motion_right = right
         motion_step = 1
+    else if motion_step != 0 then
+        # A continuous stream of real input must not starve the transition.
+        exec_anomalous_oculus_desk_motion_advance()
     end if
 end fn
 
@@ -2154,11 +2163,16 @@ fn exec_anomalous_oculus_input_pointer_event(raw: i64)
     if next == holding then return end if
     # A button may arrive with motion. Recompute the painted target before
     # capture or release, even when both edges come in a single input burst.
-    # A press takes priority. Finish first and re-hit the final geometry.
+    # Settle before capturing a card. The stationary UNIBAR can still
+    # redirect a transition from the current frame.
+    let mut refresh = previous - pos
     if motion_step != 0 then
-        motion_step = 0
-        exec_anomalous_oculus_surface_frame()
-    else if previous != pos then exec_anomalous_oculus_surface_frame() end if
+        if py >= 33 then
+            motion_step = 0
+            refresh = 1
+        end if
+    end if
+    if refresh != 0 then exec_anomalous_oculus_surface_frame() end if
     if next == 1 then
         if exec_anomalous_oculus_tooltip_contains(px, py) == 0 then
             exec_anomalous_oculus_tooltip_clear()
@@ -2273,8 +2287,7 @@ fn main() -> i64
         let event = exec_anomalous_oculus_input_wait()
         if event == -2 then
             if motion_step != 0 then
-                motion_step = motion_step + 1
-                if motion_step == card_motion_steps then motion_step = 0 end if
+                exec_anomalous_oculus_desk_motion_advance()
                 if motion_step != 0 then continue end if
             end if
             if surface == drawer_toggle then exec_anomalous_oculus_drawer_advance()

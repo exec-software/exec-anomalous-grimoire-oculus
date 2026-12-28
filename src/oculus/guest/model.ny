@@ -64,8 +64,8 @@ pub fn exec_anomalous_oculus_command_title(action: i64) -> text
     if action == drawer_settings then return "Drawer settings" end if
     if action == card_motion then return "Card motion" end if
     if action == canvas_motion then
-        if canvas_live == 1 then return "Pause motion" end if
-        return "Enable motion"
+        if canvas_live == 1 then return "Pause particle motion" end if
+        return "Enable particle motion"
     end if
     if action == workspace_tab then return "Workspace" end if
     if action == input_tab then return "Input" end if

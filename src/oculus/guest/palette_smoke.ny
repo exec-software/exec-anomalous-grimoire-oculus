@@ -81,10 +81,14 @@ fn exec_anomalous_oculus_palette_test_rank() -> i64
     if exec_anomalous_oculus_command_matches(action_source_field) != 1 then return 21 end if
     if exec_anomalous_oculus_command_matches(action_source_plain) != 0 then return 22 end if
     exec_anomalous_oculus_palette_test_type("Enable motion")
+    if exec_anomalous_oculus_command_matches(canvas_motion) != 1 then return 50 end if
+    exec_anomalous_oculus_palette_test_type("Enable particle motion")
     if exec_anomalous_oculus_command_rank(canvas_motion) != 1 then return 23 end if
     exec_anomalous_oculus_canvas_motion_toggle()
     if exec_anomalous_oculus_command_rank(canvas_motion) == 1 then return 24 end if
     exec_anomalous_oculus_palette_test_type("Pause motion")
+    if exec_anomalous_oculus_command_matches(canvas_motion) != 1 then return 51 end if
+    exec_anomalous_oculus_palette_test_type("Pause particle motion")
     if exec_anomalous_oculus_command_rank(canvas_motion) != 1 then return 25 end if
     exec_anomalous_oculus_canvas_motion_toggle()
     # The final letter alone distinguishes these full-width queries.
