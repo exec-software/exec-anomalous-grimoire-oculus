@@ -1899,7 +1899,7 @@ fn exec_anomalous_oculus_inlay_display()
     exec_anomalous_oculus_draw_box(326, 338, 1, 12, exec_anomalous_oculus_theme_line_tone())
     exec_anomalous_oculus_draw_box(305, 350, 43, 1, exec_anomalous_oculus_theme_line_tone())
 
-    # Word 12 identifies a hosted render context. PCI discovery by itself
+    # Word 12 identifies the active renderer. PCI discovery by itself
     # says nothing about who rendered the frame or owns the monitor.
     let backend = exec_anomalous_vessel_workspace_display_word(12)
     let mut hosted: i64 = 0
@@ -1913,6 +1913,10 @@ fn exec_anomalous_oculus_inlay_display()
         hosted = 1
         device = "Mesa software"
         renderer = "Vesper / CPU reference"
+    else if backend == 3 then
+        renderer = "Vesper / Radeon via QEMU"
+    else if backend == 4 then
+        renderer = "Vesper / Mesa reference via QEMU"
     end if
     let mut heading = "PCI ADAPTER"
     let mut discovery = "Vesper / Radeon + EDID"

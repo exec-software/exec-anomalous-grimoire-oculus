@@ -177,10 +177,15 @@ runs the same presenter, Display distinguishes **AMD Radeon** GPU compute
 from the **Mesa software** reference. The host controls scanout. The
 reported dimensions describe the rendered surface.
 
+With the [QEMU queue](docs/adr/0005-identify-queued-rendering.md), the
+guest keeps its own adapter, EDID and Threshold scanout. Only the
+renderer line changes to show Radeon or the explicit Mesa reference.
+If the queue retires, the next Display redraw reports CPU vectors.
+
 The guest uses a fixed 1024 × 768 RGB8 output, a US set-1 keyboard and a
 relative pointer. It redraws on input, during short transitions and while
 particle motion is active.
-GPU shaders, image and movie providers,
+User-supplied shaders, image and movie providers,
 persistent profiles, editing connections and the server-backed HTML control are outside
 this guest profile. The controls below describe the Linux targets.
 
