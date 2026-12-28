@@ -1898,23 +1898,51 @@ fn exec_anomalous_oculus_inlay_display()
     exec_anomalous_oculus_text_centred(326, 254, 18, exec_anomalous_oculus_theme_ink(), "1024 x 768")
     exec_anomalous_oculus_draw_box(326, 338, 1, 12, exec_anomalous_oculus_theme_line_tone())
     exec_anomalous_oculus_draw_box(305, 350, 43, 1, exec_anomalous_oculus_theme_line_tone())
-    exec_anomalous_oculus_text_tracked(480, 202, 10, exec_anomalous_oculus_theme_dim(), "PCI ADAPTER", 90)
-    exec_anomalous_oculus_text_label(
-        480, 227, 16, exec_anomalous_oculus_theme_ink(), exec_anomalous_vesper_radeon_description(adapter))
-    exec_anomalous_oculus_text_tracked(480, 279, 10, exec_anomalous_oculus_theme_dim(), "DISCOVERY", 90)
-    exec_anomalous_oculus_text_label(480, 305, 16, exec_anomalous_oculus_theme_ink(), "Vesper / Radeon + EDID")
+
+    # Word 12 identifies a hosted render context. PCI discovery by itself
+    # says nothing about who rendered the frame or owns the monitor.
+    let backend = exec_anomalous_vessel_workspace_display_word(12)
+    let mut hosted: i64 = 0
+    let mut device = exec_anomalous_vesper_radeon_description(adapter)
+    let mut renderer = "Oculus / CPU vectors"
+    if backend == 1 then
+        hosted = 1
+        device = "AMD Radeon"
+        renderer = "Vesper / GPU compute"
+    else if backend == 2 then
+        hosted = 1
+        device = "Mesa software"
+        renderer = "Vesper / CPU reference"
+    end if
+    let mut heading = "PCI ADAPTER"
+    let mut discovery = "Vesper / Radeon + EDID"
+    let mut scanout = "Threshold framebuffer"
+    let mut note = "EDID describes the display preference. Output stays fixed."
+    if hosted == 1 then
+        heading = "RENDER DEVICE"
+        discovery = "Host OpenGL context"
+        scanout = "Managed by host"
+        note = "The host controls the monitor and display mode."
+    end if
+
+    let dim = exec_anomalous_oculus_theme_dim()
+    let ink = exec_anomalous_oculus_theme_ink()
+    exec_anomalous_oculus_text_tracked(480, 202, 10, dim, heading, 90)
+    exec_anomalous_oculus_text_label(480, 227, 16, ink, device)
+    exec_anomalous_oculus_text_tracked(480, 279, 10, dim, "DISCOVERY", 90)
+    exec_anomalous_oculus_text_label(480, 305, 16, ink, discovery)
     exec_anomalous_oculus_draw_box(224, 367, 576, 1, exec_anomalous_oculus_theme_rule())
-    exec_anomalous_oculus_text_tracked(224, 384, 10, exec_anomalous_oculus_theme_dim(), "RENDERER", 90)
-    exec_anomalous_oculus_text_label(374, 382, 14, exec_anomalous_oculus_theme_ink(), "Oculus / CPU vectors")
-    exec_anomalous_oculus_text_tracked(224, 417, 10, exec_anomalous_oculus_theme_dim(), "EDID PREFERRED", 90)
-    exec_anomalous_oculus_display_preferred(374, 415)
-    exec_anomalous_oculus_text_tracked(224, 455, 10, exec_anomalous_oculus_theme_dim(), "SCANOUT", 90)
-    exec_anomalous_oculus_text_label(374, 453, 14, exec_anomalous_oculus_theme_ink(), "Threshold framebuffer")
-    exec_anomalous_oculus_text_tracked(224, 493, 10, exec_anomalous_oculus_theme_dim(), "MODE", 90)
-    exec_anomalous_oculus_text_label(374, 491, 14, exec_anomalous_oculus_theme_ink(), "Fixed   /   4:3   /   RGB8")
+    exec_anomalous_oculus_text_tracked(224, 384, 10, dim, "RENDERER", 90)
+    exec_anomalous_oculus_text_label(374, 382, 14, ink, renderer)
+    exec_anomalous_oculus_text_tracked(224, 417, 10, dim, "EDID PREFERRED", 90)
+    if hosted == 1 then exec_anomalous_oculus_text_label(374, 415, 14, dim, "Unavailable")
+    else exec_anomalous_oculus_display_preferred(374, 415) end if
+    exec_anomalous_oculus_text_tracked(224, 455, 10, dim, "SCANOUT", 90)
+    exec_anomalous_oculus_text_label(374, 453, 14, ink, scanout)
+    exec_anomalous_oculus_text_tracked(224, 493, 10, dim, "MODE", 90)
+    exec_anomalous_oculus_text_label(374, 491, 14, ink, "Fixed   /   4:3   /   RGB8")
     exec_anomalous_oculus_inlay_row(action_settings)
-    exec_anomalous_oculus_text_label(
-        224, 613, 11, exec_anomalous_oculus_theme_dim(), "EDID describes the display preference. Output stays fixed.")
+    exec_anomalous_oculus_text_label(224, 613, 11, dim, note)
 end fn
 
 fn exec_anomalous_oculus_inlay_heading() -> text

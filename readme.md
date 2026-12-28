@@ -172,6 +172,11 @@ shows the monitor's preferred timing when firmware supplies a supported
 descriptor for a single candidate. Unavailable means the guest could
 not establish a preference. Threshold's framebuffer stays active.
 
+When the [Vesper host](docs/adr/0004-report-the-hosted-renderer.md)
+runs the same presenter, Display distinguishes **AMD Radeon** GPU compute
+from the **Mesa software** reference. The host controls scanout. The
+reported dimensions describe the rendered surface.
+
 The guest uses a fixed 1024 × 768 RGB8 output, a US set-1 keyboard and a
 relative pointer. It redraws on input, during short transitions and while
 particle motion is active.
