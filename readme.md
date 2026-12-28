@@ -457,11 +457,12 @@ code and standalone examples. It does not include the desktop applications.
 
 For the Linux preview, choose an installed SDK with `NIL_SDK`, or set
 `NIL_ROOT` to a built framework checkout. An explicit `NIL_ROOT` takes
-precedence. The source layout uses `nilstd/src` and either `build/bin`
-or `build/cmake/bin`. To populate a new checkout, clone
-[exec-nilf](https://github.com/exec-software/exec-nilf) with
-`--recurse-submodules`. In an existing checkout run
-`git submodule update --init --recursive` before building.
+precedence. Run `./djinn` in a fresh
+[exec-nilf checkout](https://github.com/exec-software/exec-nilf)
+to initialize the pinned source units and build the tools on Linux x86-64.
+The launcher looks for a compiler and interpreter together under
+`.execute/djinn-void/cmake/bin`, `build/cmake/bin`, then `build/bin`.
+All three source layouts use `nilstd/src`.
 
 Initialize the hosted cleanup service from the Anomalous root with
 `python3 -I -B tools/source_units.py init vessels/cleanup`.

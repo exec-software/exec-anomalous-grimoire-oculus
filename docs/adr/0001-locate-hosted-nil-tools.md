@@ -12,8 +12,9 @@ imports a sibling module that the current compiler locates by source root.
 ## Decision
 
 Honor explicit source paths. For the display runtime choose `NIL_ROOT`,
-then an installed `NIL_SDK`, then the sibling framework. Prefer a complete
-compiler and interpreter pair in `build/cmake/bin` to `build/bin`. Use
+then an installed `NIL_SDK`, then the sibling framework. Select the first complete
+compiler and interpreter pair in `.execute/djinn-void/cmake/bin`,
+`build/cmake/bin` or `build/bin`, in that order. Use
 `nilstd/src` from a source tree and `nilstd` from an installed SDK.
 Pass the display provider's source directory as a module search root.
 

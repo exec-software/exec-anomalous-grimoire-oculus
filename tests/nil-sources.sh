@@ -29,6 +29,15 @@ chmod +x "$root/cmake/bin/nilinterpreter"
 exec_anomalous_oculus_nil_tools
 test "$tools" = ../../exec-nilf/build/cmake/bin
 test "$NIL_STDLIB_PATH" = ../../exec-nilf/nilstd/src
+djinn=../../exec-nilf/.execute/djinn-void/cmake/bin
+mkdir -p "$djinn"
+touch "$djinn/nilcompiler" "$djinn/nilinterpreter"
+chmod +x "$djinn/nilcompiler"
+exec_anomalous_oculus_nil_tools
+test "$tools" = "$root/cmake/bin"
+chmod +x "$djinn/nilinterpreter"
+exec_anomalous_oculus_nil_tools
+test "$tools" = "$djinn"
 NIL_SDK="$scratch/installed host"
 exec_anomalous_oculus_nil_tools
 test "$tools" = "$NIL_SDK"

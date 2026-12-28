@@ -16,11 +16,15 @@ exec_anomalous_oculus_nil_tools() {
         NIL_STDLIB_PATH=$NIL_SDK/nilstd
     else
         runtime=${NIL_ROOT:-$(exec_anomalous_oculus_nil_sibling '' -display-runtime)}
-        tools=$runtime/build/bin
-        if [ -x "$runtime/build/cmake/bin/nilcompiler" ] &&
-                [ -x "$runtime/build/cmake/bin/nilinterpreter" ]; then
-            tools=$runtime/build/cmake/bin
-        fi
+        # Each build must supply both programs. Keep the legacy location
+        # as the diagnostic path if no usable pair exists.
+        for tools in "$runtime/.execute/djinn-void/cmake/bin" \
+                "$runtime/build/cmake/bin" "$runtime/build/bin"; do
+            if [ -f "$tools/nilcompiler" ] && [ -x "$tools/nilcompiler" ] &&
+                    [ -f "$tools/nilinterpreter" ] && [ -x "$tools/nilinterpreter" ]; then
+                break
+            fi
+        done
         NIL_STDLIB_PATH=$runtime/nilstd/src
     fi
     export NIL_STDLIB_PATH
