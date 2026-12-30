@@ -27,6 +27,10 @@ end fn
 fn exec_anomalous_vessel_workspace_ember_tide(phase: i64, light: i64) -> i64
 end fn
 
+@interop("host")
+fn exec_anomalous_vessel_workspace_ember_tide_palette(phase: i64, light: i64, palette: i64) -> i64
+end fn
+
 let* desk: i64 = 0
 let* layout: i64 = 0
 let* selected: i64 = 0
@@ -66,6 +70,21 @@ const shortcut_restore_start: i64 = 72
 const first_grip: i64 = shortcut_restore_start + binding_count
 const split_grip: i64 = first_grip + 2
 const palette_rows: i64 = 8
+
+# The preview never mutates the active desk. Only Apply promotes its draft.
+const tide_swatch: i64 = split_grip + 1
+const tide_play: i64 = tide_swatch + 3
+const tide_track: i64 = tide_play + 1
+const tide_apply: i64 = tide_track + 1
+const tide_cancel: i64 = tide_apply + 1
+const tide_origin: i64 = 238
+let* tide_palette: i64 = 0
+let* tide_draft: i64 = 0
+let* tide_frame: i64 = 0
+let* tide_live: i64 = 0
+let* tide_return: i64 = 0
+let* tide_row: i64 = 0
+
 let* palette_scope: i64 = 64
 let* palette_parent: i64 = 0
 let* palette_selection: i64 = 0
@@ -336,6 +355,10 @@ fn exec_anomalous_oculus_shortcut_finish(result: i64)
 end fn
 
 fn exec_anomalous_oculus_command_invoke(action: i64)
+    if surface == canvas_tune then
+        exec_anomalous_oculus_tide_control(action)
+        return
+    end if
     if confirming != 0 then
         if action == shortcut_confirm then exec_anomalous_oculus_shortcut_reset()
         else if action != shortcut_cancel then return end if
@@ -370,6 +393,10 @@ fn exec_anomalous_oculus_command_invoke(action: i64)
             exec_anomalous_oculus_palette_cancel()
             return
         end if
+    end if
+    if action == canvas_tune then
+        exec_anomalous_oculus_tide_open()
+        return
     end if
     if action == atoma_status then
         exec_anomalous_oculus_inlay_open(atoma_status)
@@ -572,10 +599,75 @@ fn exec_anomalous_oculus_palette_input(raw: i64, code: i64, key: i64, mods: i64)
     end if
 end fn
 
+fn exec_anomalous_oculus_tide_open()
+    tide_return = 0
+    if surface == action_canvas then tide_return = surface end if
+    if surface == action_category_appearance then tide_return = surface end if
+    tide_row = choice
+    if surface == action_commands then
+        tide_return = palette_parent
+        tide_row = palette_selection
+    end if
+    tide_draft = tide_palette
+    tide_frame = canvas_phase
+    tide_live = exec_anomalous_oculus_canvas_motion_enabled()
+    exec_anomalous_oculus_inlay_open(canvas_tune)
+end fn
+
+fn exec_anomalous_oculus_tide_control(action: i64)
+    if action == tide_cancel then
+        exec_anomalous_oculus_inlay_open(tide_return)
+        if tide_return != 0 then choice = tide_row end if
+    else if action == tide_apply then
+        canvas_source = canvas_ember_tide
+        tide_palette = tide_draft
+        canvas_phase = tide_frame
+        if tide_live != exec_anomalous_oculus_canvas_motion_enabled() then
+            exec_anomalous_oculus_canvas_motion_toggle()
+        end if
+        exec_anomalous_oculus_inlay_open(0)
+    else if action == tide_play then tide_live = 1 - tide_live
+    else if action == tide_track then
+        tide_live = 0
+        tide_frame = exec_anomalous_oculus_tide_seek(px - tide_origin)
+    else if action >= tide_swatch then
+        if action < tide_play then tide_draft = action - tide_swatch end if
+    end if
+end fn
+
+fn exec_anomalous_oculus_tide_key(code: i64, key: i64, mods: i64)
+    if code == 1 then exec_anomalous_oculus_tide_control(tide_cancel)
+    else if holding == 1 then return
+    else if code == 28 then exec_anomalous_oculus_tide_control(tide_apply)
+    else if code == 57 then exec_anomalous_oculus_tide_control(tide_play)
+    else if code == 72 then tide_draft = (tide_draft + 2) % 3
+    else if code == 80 then tide_draft = (tide_draft + 1) % 3
+    else if code == 15 then tide_draft = (tide_draft + 1 + (mods & 1)) % 3
+    else if code == 75 then
+        tide_live = 0
+        tide_frame = exec_anomalous_oculus_tide_step(tide_frame, -1 - 15 * (mods & 1))
+    else if code == 77 then
+        tide_live = 0
+        tide_frame = exec_anomalous_oculus_tide_step(tide_frame, 1 + 15 * (mods & 1))
+    else if code == 71 then
+        tide_live = 0
+        tide_frame = 0
+    else if code == 79 then
+        tide_live = 0
+        tide_frame = 511
+    else if exec_anomalous_oculus_shortcut_lookup(key, mods) == canvas_motion then
+        exec_anomalous_oculus_tide_control(tide_play)
+    end if
+end fn
+
 fn exec_anomalous_oculus_input_keyboard(raw: i64)
     let code = raw & 127
     let key = exec_anomalous_oculus_input_scan_symbol(raw)
     let mods = (raw >> 8) & 7
+    if surface == canvas_tune then
+        exec_anomalous_oculus_tide_key(code, key, mods)
+        return
+    end if
     let capture = pressed
     pressed = 0
     if exec_anomalous_oculus_tooltip_key(raw, code, key, mods) == 1 then return end if
@@ -675,6 +767,7 @@ end fn
 # Idle wakes are opportunities to advance one step, not a wall clock.
 # A zero budget keeps the service blocked on real input.
 fn exec_anomalous_oculus_canvas_wakes() -> i64
+    if surface == canvas_tune then return 5 * tide_live end if
     if canvas_source == action_source_plain then return 0 end if
     if surface != 0 then return 0 end if
     if wiring != 0 then return 0 end if
@@ -745,11 +838,123 @@ fn exec_anomalous_oculus_canvas_ripple()
     end while
 end fn
 
+fn exec_anomalous_oculus_tide_background(phase: i64, palette: i64)
+    if palette == 0 then
+        let copper = exec_anomalous_vessel_workspace_ember_tide(phase, exec_anomalous_oculus_theme_light())
+    else
+        let colour = exec_anomalous_vessel_workspace_ember_tide_palette(phase, exec_anomalous_oculus_theme_light(), palette)
+    end if
+end fn
+
+fn exec_anomalous_oculus_tide_colour(palette: i64) -> i64
+    if exec_anomalous_oculus_theme_light() == 1 then
+        if palette == 1 then return 0x087973 end if
+        if palette == 2 then return 0x7943a8 end if
+        return 0xb24828
+    end if
+    if palette == 1 then return 0x52d8c5 end if
+    if palette == 2 then return 0xc796fa end if
+    return 0xff9060
+end fn
+
+fn exec_anomalous_oculus_tide_chip(i: i64)
+    let x = 194 + i * 130
+    let tone = exec_anomalous_oculus_tide_colour(i)
+    let mut ink = exec_anomalous_oculus_theme_dim()
+    exec_anomalous_oculus_input_hit_region(x, 613, 120, 40, tide_swatch + i)
+    if hovered == tide_swatch + i then
+        ink = exec_anomalous_oculus_theme_ink()
+        exec_anomalous_oculus_draw_rounded(x, 613, 120, 40, 5, exec_anomalous_oculus_theme_rule())
+    end if
+    if i == tide_draft then
+        ink = exec_anomalous_oculus_theme_ink()
+        exec_anomalous_oculus_draw_rounded(x, 613, 120, 40, 5, exec_anomalous_oculus_theme_tint(tone, 15))
+        exec_anomalous_oculus_draw_box(x + 9, 652, 102, 2, tone)
+    end if
+    exec_anomalous_oculus_draw_rounded(x + 12, 623, 20, 20, 10, tone)
+    if i == tide_draft then
+        let mark = exec_anomalous_oculus_theme_field()
+        exec_anomalous_oculus_draw_stroke(x + 17, 633, x + 21, 637, mark)
+        exec_anomalous_oculus_draw_stroke(x + 21, 637, x + 27, 629, mark)
+    end if
+    exec_anomalous_oculus_text_label(x + 43, 628, 13, ink, exec_anomalous_oculus_tide_name(i))
+end fn
+
+# The preview replaces the desk and its hit regions for this paint only.
+# The dedicated UNIBAR belongs to the preview until Apply or Cancel.
+fn exec_anomalous_oculus_tide_paint()
+    exec_anomalous_oculus_tide_background(tide_frame, tide_draft)
+    let ink = exec_anomalous_oculus_theme_ink()
+    let dim = exec_anomalous_oculus_theme_dim()
+    let tone = exec_anomalous_oculus_tide_colour(tide_draft)
+    let field = exec_anomalous_oculus_theme_field()
+    exec_anomalous_oculus_draw_layer(0, 0, 1024, 33, 255)
+    exec_anomalous_oculus_draw_box(0, 0, 1024, 33, field)
+    exec_anomalous_oculus_draw_box(0, 32, 1024, 1, exec_anomalous_oculus_theme_rule())
+    let mut i: i64 = 0
+    while i < 3 do
+        let y = 15 + i * 4
+        exec_anomalous_oculus_draw_stroke(14, y, 21, y - 3, tone)
+        exec_anomalous_oculus_draw_stroke(21, y - 3, 27, y, tone)
+        exec_anomalous_oculus_draw_stroke(27, y, 36, y - 6, tone)
+        i = i + 1
+    end while
+    exec_anomalous_oculus_text_tracked(49, 12, 11, ink, "EMBER TIDE", 110)
+    exec_anomalous_oculus_text_label(148, 12, 11, dim, "Preview")
+    exec_anomalous_oculus_text_centred(500, 12, 11, dim, "Up / Down    Color          Left / Right    Frame          Space    Play or pause")
+    exec_anomalous_oculus_input_hit_region(804, 0, 111, 33, tide_cancel)
+    exec_anomalous_oculus_input_hit_region(915, 0, 109, 33, tide_apply)
+    if hovered == tide_cancel then exec_anomalous_oculus_draw_box(804, 0, 111, 32, exec_anomalous_oculus_theme_rule()) end if
+    let mut fill: i64 = 13
+    if hovered == tide_apply then fill = 26 end if
+    exec_anomalous_oculus_draw_box(915, 0, 109, 32, exec_anomalous_oculus_theme_tint(tone, fill))
+    exec_anomalous_oculus_draw_stroke(817, 12, 825, 20, ink)
+    exec_anomalous_oculus_draw_stroke(817, 20, 825, 12, ink)
+    exec_anomalous_oculus_text_label(835, 12, 11, ink, "Cancel   Esc")
+    exec_anomalous_oculus_draw_stroke(927, 16, 931, 20, tone)
+    exec_anomalous_oculus_draw_stroke(931, 20, 939, 11, tone)
+    exec_anomalous_oculus_text_label(946, 12, 11, ink, "Apply   Enter")
+
+    exec_anomalous_oculus_draw_layer(174, 596, 676, 130, 232)
+    exec_anomalous_oculus_draw_rounded(174, 596, 676, 130, 12, field)
+    exec_anomalous_oculus_draw_layer(174, 596, 676, 130, 255)
+    i = 0
+    while i < 3 do
+        exec_anomalous_oculus_tide_chip(i)
+        i = i + 1
+    end while
+    let mut status = "PAUSED"
+    if tide_live == 1 then status = "PLAYING" end if
+    exec_anomalous_oculus_text_tracked(753, 629, 10, ink, status, 103)
+    exec_anomalous_oculus_draw_box(195, 666, 634, 1, exec_anomalous_oculus_theme_rule())
+    exec_anomalous_oculus_input_hit_region(189, 672, 40, 42, tide_play)
+    if hovered == tide_play then exec_anomalous_oculus_draw_rounded(192, 676, 34, 34, 17, exec_anomalous_oculus_theme_rule()) end if
+    if tide_live == 1 then
+        exec_anomalous_oculus_draw_box(203, 686, 4, 14, ink)
+        exec_anomalous_oculus_draw_box(211, 686, 4, 14, ink)
+    else
+        i = 0
+        while i < 11 do
+            exec_anomalous_oculus_draw_box(205 + i, 686 + i * 7 / 11, 1, 15 - 2 * (i * 7 / 11), ink)
+            i = i + 1
+        end while
+    end if
+    exec_anomalous_oculus_input_hit_region(tide_origin - 7, 674, 526, 38, tide_track)
+    exec_anomalous_oculus_draw_box(tide_origin, 692, 512, 2, exec_anomalous_oculus_theme_rule())
+    exec_anomalous_oculus_draw_box(tide_origin, 692, tide_frame + 1, 2, tone)
+    let mut radius: i64 = 5
+    if hovered == tide_track then radius = 7 end if
+    if pressed == tide_track then radius = 7 end if
+    exec_anomalous_oculus_draw_rounded(tide_origin + tide_frame - radius, 693 - radius, radius * 2, radius * 2, radius, tone)
+    exec_anomalous_oculus_text_number(766, 689, 11, ink, tide_frame + 1)
+    exec_anomalous_oculus_text_label(792, 689, 11, dim, "/ 512")
+end fn
+
 fn exec_anomalous_oculus_canvas_paint()
     # The shader is the opaque base. Its one command must precede every
     # layer, including the clip for optional click feedback.
     if canvas_source == canvas_ember_tide then
-        let done = exec_anomalous_vessel_workspace_ember_tide(canvas_phase, exec_anomalous_oculus_theme_light())
+        exec_anomalous_oculus_tide_background(canvas_phase, tide_palette)
         if ripple_age > 0 then
             exec_anomalous_oculus_draw_layer(0, 33, 1024, 735, 255)
             exec_anomalous_oculus_canvas_ripple()
@@ -1692,7 +1897,8 @@ fn exec_anomalous_oculus_inlay_row(action: i64)
     else if action == canvas_motion then
         y = 365
         tall = 50
-    else if action == card_motion then y = 419 end if
+    else if action == card_motion then y = 419
+    else if action == canvas_tune then y = 481 end if
     exec_anomalous_oculus_input_hit_region(213, y, 598, tall, action)
     if hovered == action then
         exec_anomalous_oculus_draw_box(
@@ -1714,6 +1920,13 @@ fn exec_anomalous_oculus_inlay_row(action: i64)
         exec_anomalous_oculus_text_label(386, y + 15, 11, exec_anomalous_oculus_theme_dim(), exec_anomalous_oculus_command_detail(action))
         exec_anomalous_oculus_canvas_swatch(action, y + 4)
         return
+    end if
+    if action == canvas_tune then
+        let hue = exec_anomalous_oculus_tide_colour(tide_palette)
+        exec_anomalous_oculus_draw_rounded(699, y + 18, 15, 15, 7, hue)
+        exec_anomalous_oculus_text_label(723, y + 21, 12, tone, exec_anomalous_oculus_tide_name(tide_palette))
+        exec_anomalous_oculus_draw_stroke(790, y + 21, 795, y + 26, tone)
+        exec_anomalous_oculus_draw_stroke(795, y + 26, 790, y + 31, tone)
     end if
     let mut top = y + 11
     if tall == 33 then top = y + 12 end if
@@ -1831,6 +2044,10 @@ fn exec_anomalous_oculus_palette_paint()
         else if rank == 3 then other = other + bit end if
         action = action + 1
     end while
+    # Command 63 follows the shortcut range. Emit it last within its rank
+    # without using the sign bit of a catalogue mask.
+    let tune_rank = exec_anomalous_oculus_palette_rank(canvas_tune)
+    if tune_rank != 0 then count = count + 1 end if
     let mut rows = count - choice / palette_rows * palette_rows
     if rows > palette_rows then rows = palette_rows end if
     if rows <= 0 then rows = 2 end if
@@ -1869,8 +2086,11 @@ fn exec_anomalous_oculus_palette_paint()
     exec_anomalous_oculus_palette_tab(palette_settings, 620, 79, "Settings")
     exec_anomalous_oculus_palette_tab(palette_keys, 699, 60, "Keys")
     exec_anomalous_oculus_palette_emit(exact)
+    if tune_rank == 1 then exec_anomalous_oculus_inlay_row(canvas_tune) end if
     exec_anomalous_oculus_palette_emit(prefix)
+    if tune_rank == 2 then exec_anomalous_oculus_inlay_row(canvas_tune) end if
     exec_anomalous_oculus_palette_emit(other)
+    if tune_rank == 3 then exec_anomalous_oculus_inlay_row(canvas_tune) end if
     if choices == 0 then
         exec_anomalous_oculus_text_centred(512, 202, 15, exec_anomalous_oculus_theme_ink(), "No matches")
         exec_anomalous_oculus_text_centred(512, 230, 12, exec_anomalous_oculus_theme_dim(), "Change the search or press / to switch scope.")
@@ -2230,17 +2450,18 @@ fn exec_anomalous_oculus_inlay_paint()
         exec_anomalous_oculus_inlay_row(canvas_ember_tide)
         exec_anomalous_oculus_inlay_row(canvas_motion)
         exec_anomalous_oculus_inlay_row(card_motion)
+        exec_anomalous_oculus_inlay_row(canvas_tune)
         let mut theme = "Dark theme"
         if exec_anomalous_oculus_theme_light() == 1 then theme = "Light theme" end if
-        exec_anomalous_oculus_text_label(224, 525, 13, exec_anomalous_oculus_theme_ink(), theme)
+        exec_anomalous_oculus_text_label(224, 565, 13, exec_anomalous_oculus_theme_ink(), theme)
         let mut state = "Canvas motion paused"
         if exec_anomalous_oculus_canvas_motion_enabled() == 1 then
             state = "Canvas motion enabled"
             if canvas_source == action_source_plain then state = "Motion enabled for animated backgrounds" end if
         end if
-        exec_anomalous_oculus_text_label(340, 525, 13, exec_anomalous_oculus_theme_ink(), state)
+        exec_anomalous_oculus_text_label(340, 565, 13, exec_anomalous_oculus_theme_ink(), state)
         exec_anomalous_oculus_text_label(
-            224, 549, 11, exec_anomalous_oculus_theme_dim(), "Applies to both desks for this session.")
+            224, 589, 11, exec_anomalous_oculus_theme_dim(), "Applies to both desks for this session.")
     end if
     exec_anomalous_oculus_draw_box(224, 645, 576, 1, exec_anomalous_oculus_theme_rule())
     if surface == drawer_settings then exec_anomalous_oculus_text_label(
@@ -2356,11 +2577,14 @@ end fn
 
 fn exec_anomalous_oculus_surface_paint()
     hovered = 0
-    exec_anomalous_oculus_canvas_paint()
-    exec_anomalous_oculus_desk_paint()
-    if surface == 0 then exec_anomalous_oculus_drawer_handle() end if
-    if surface != 0 then exec_anomalous_oculus_inlay_paint() end if
-    exec_anomalous_oculus_unibar_paint()
+    if surface == canvas_tune then exec_anomalous_oculus_tide_paint()
+    else
+        exec_anomalous_oculus_canvas_paint()
+        exec_anomalous_oculus_desk_paint()
+        if surface == 0 then exec_anomalous_oculus_drawer_handle() end if
+        if surface != 0 then exec_anomalous_oculus_inlay_paint() end if
+        exec_anomalous_oculus_unibar_paint()
+    end if
     exec_anomalous_oculus_canvas_falloff()
     exec_anomalous_oculus_surface_cursor()
     let done = exec_anomalous_vessel_workspace_present()
@@ -2388,6 +2612,7 @@ fn exec_anomalous_oculus_input_pointer_event(raw: i64)
     py = pos / 1024
     if previous != pos then pointer_moved = 1 end if
     exec_anomalous_oculus_drawer_drag()
+    if pressed == tide_track then exec_anomalous_oculus_tide_control(tide_track) end if
     if next == holding then return end if
     # A button may arrive with motion. Recompute the painted target before
     # capture or release, even when both edges come in a single input burst.
@@ -2405,11 +2630,13 @@ fn exec_anomalous_oculus_input_pointer_event(raw: i64)
         if exec_anomalous_oculus_tooltip_contains(px, py) == 0 then
             exec_anomalous_oculus_tooltip_clear()
             if hovered == 0 then
-                if py >= 33 then
-                    if exec_anomalous_oculus_canvas_wakes() > 0 then
-                        ripple_x = px
-                        ripple_y = py
-                        ripple_age = 1
+                if surface == 0 then
+                    if py >= 33 then
+                        if exec_anomalous_oculus_canvas_wakes() > 0 then
+                            ripple_x = px
+                            ripple_y = py
+                            ripple_age = 1
+                        end if
                     end if
                 end if
             end if
@@ -2420,6 +2647,7 @@ fn exec_anomalous_oculus_input_pointer_event(raw: i64)
         pressed = hovered
         pressed_origin = hovered_origin
         exec_anomalous_oculus_drawer_drag()
+        if pressed == tide_track then exec_anomalous_oculus_tide_control(tide_track) end if
         anchor_x = px
         anchor_y = py
     else
@@ -2520,6 +2748,8 @@ fn main() -> i64
                 if motion_step != 0 then continue end if
             end if
             if surface == drawer_toggle then exec_anomalous_oculus_drawer_advance()
+            else if surface == canvas_tune then
+                if tide_live != 0 then tide_frame = exec_anomalous_oculus_tide_step(tide_frame, 1) end if
             else if exec_anomalous_oculus_canvas_wakes() != 0 then
                 canvas_phase = (canvas_phase + 1) % 512
                 if ripple_age > 0 then ripple_age = (ripple_age + 1) % 20 end if
