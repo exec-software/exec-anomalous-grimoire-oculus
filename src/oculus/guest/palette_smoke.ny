@@ -49,7 +49,7 @@ end fn
 fn exec_anomalous_oculus_palette_test_rank() -> i64
     # Every named action in the guest catalogue fits in a complete query.
     let mut action: i64 = 1
-    while action <= card_motion do
+    while action < bind_start do
         let title = exec_anomalous_oculus_command_title(action)
         if exec_anomalous_oculus_text_octet(title, 0) != 0 then
             exec_anomalous_oculus_palette_test_type(title)
@@ -77,18 +77,21 @@ fn exec_anomalous_oculus_palette_test_rank() -> i64
     if exec_anomalous_oculus_command_matches(action_theme) != 1 then return 19 end if
     exec_anomalous_oculus_palette_test_type("position drawer")
     if exec_anomalous_oculus_command_matches(drawer_settings) != 1 then return 20 end if
-    exec_anomalous_oculus_palette_test_type("shader field")
+    exec_anomalous_oculus_palette_test_type("animated field")
     if exec_anomalous_oculus_command_matches(action_source_field) != 1 then return 21 end if
     if exec_anomalous_oculus_command_matches(action_source_plain) != 0 then return 22 end if
     exec_anomalous_oculus_palette_test_type("Enable motion")
     if exec_anomalous_oculus_command_matches(canvas_motion) != 1 then return 50 end if
+    # Existing search terms can still find the shared motion preference.
     exec_anomalous_oculus_palette_test_type("Enable particle motion")
+    if exec_anomalous_oculus_command_matches(canvas_motion) != 1 then return 87 end if
+    exec_anomalous_oculus_palette_test_type("Enable canvas motion")
     if exec_anomalous_oculus_command_rank(canvas_motion) != 1 then return 23 end if
     exec_anomalous_oculus_canvas_motion_toggle()
     if exec_anomalous_oculus_command_rank(canvas_motion) == 1 then return 24 end if
     exec_anomalous_oculus_palette_test_type("Pause motion")
     if exec_anomalous_oculus_command_matches(canvas_motion) != 1 then return 51 end if
-    exec_anomalous_oculus_palette_test_type("Pause particle motion")
+    exec_anomalous_oculus_palette_test_type("Pause canvas motion")
     if exec_anomalous_oculus_command_rank(canvas_motion) != 1 then return 25 end if
     exec_anomalous_oculus_canvas_motion_toggle()
     # The final letter alone distinguishes these full-width queries.
@@ -112,7 +115,8 @@ fn exec_anomalous_oculus_palette_test_settings() -> i64
     if exec_anomalous_oculus_palette_settings_action(canvas_motion) != 1 then return 38 end if
     if exec_anomalous_oculus_palette_settings_action(reset_bindings) != 1 then return 39 end if
     if exec_anomalous_oculus_palette_settings_action(card_motion) != 1 then return 41 end if
-    # Only these eleven entries belong in Settings. Check the remaining
+    if exec_anomalous_oculus_palette_settings_action(canvas_ember_tide) != 1 then return 88 end if
+    # Only these twelve entries belong in Settings. Check the remaining
     # catalogue, private drawer controls and binding rows for leaks.
     let mut count: i64 = 0
     let mut action: i64 = 0
@@ -120,7 +124,25 @@ fn exec_anomalous_oculus_palette_test_settings() -> i64
         count = count + exec_anomalous_oculus_palette_settings_action(action)
         action = action + 1
     end while
-    if count != 11 then return 40 end if
+    if count != 12 then return 40 end if
+    return 0
+end fn
+
+fn exec_anomalous_oculus_palette_test_sources() -> i64
+    if exec_anomalous_oculus_canvas_source_index(action_source_plain) != 1 then return 89 end if
+    if exec_anomalous_oculus_canvas_source_index(action_source_field) != 2 then return 90 end if
+    if exec_anomalous_oculus_canvas_source_index(canvas_ember_tide) != 3 then return 91 end if
+    if exec_anomalous_oculus_canvas_source_index(action_commands) != 0 then return 92 end if
+    if exec_anomalous_oculus_shortcut_index(canvas_ember_tide) != -1 then return 93 end if
+    exec_anomalous_oculus_palette_test_type("Ember")
+    if exec_anomalous_oculus_command_rank(canvas_ember_tide) != 2 then return 94 end if
+    exec_anomalous_oculus_palette_test_type("shader")
+    if exec_anomalous_oculus_command_rank(canvas_ember_tide) != 3 then return 95 end if
+    if exec_anomalous_oculus_command_rank(action_source_field) != 0 then return 96 end if
+    exec_anomalous_oculus_palette_test_type("tide animated canvas")
+    if exec_anomalous_oculus_command_matches(canvas_ember_tide) != 1 then return 97 end if
+    exec_anomalous_oculus_palette_test_type("unbound")
+    if exec_anomalous_oculus_command_matches(canvas_ember_tide) != 0 then return 98 end if
     return 0
 end fn
 
@@ -212,6 +234,8 @@ fn main() -> i64
     if rank != 0 then return rank end if
     let settings = exec_anomalous_oculus_palette_test_settings()
     if settings != 0 then return settings end if
+    let sources = exec_anomalous_oculus_palette_test_sources()
+    if sources != 0 then return sources end if
     let motion = exec_anomalous_oculus_palette_test_card_motion()
     if motion != 0 then return motion end if
     let bindings = exec_anomalous_oculus_palette_test_bindings()

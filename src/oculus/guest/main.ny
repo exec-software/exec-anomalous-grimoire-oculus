@@ -23,6 +23,9 @@ end fn
 @interop("host")
 fn exec_anomalous_vessel_workspace_display_word(index: i64) -> i64
 end fn
+@interop("host")
+fn exec_anomalous_vessel_workspace_ember_tide(phase: i64, light: i64) -> i64
+end fn
 
 let* desk: i64 = 0
 let* layout: i64 = 0
@@ -30,7 +33,7 @@ let* selected: i64 = 0
 let* left_kind: i64 = 0
 let* right_kind: i64 = 1
 let* surface: i64 = 0
-let* particles: i64 = 1
+let* canvas_source: i64 = 0
 let* canvas_phase: i64 = 0
 let* ripple_age: i64 = 0
 let* ripple_x: i64 = 0
@@ -430,10 +433,7 @@ fn exec_anomalous_oculus_command_invoke(action: i64)
     else if action == input_tab then
         if desk != 1 then exec_anomalous_oculus_desk_switch() end if
     else if action == action_theme then exec_anomalous_oculus_theme_switch()
-    else if action == action_source_plain then
-        particles = 0
-        ripple_age = 0
-    else if action == action_source_field then particles = 1
+    else if exec_anomalous_oculus_canvas_source_index(action) != 0 then canvas_source = action
     else if action == canvas_motion then
         exec_anomalous_oculus_canvas_motion_toggle()
         ripple_age = 0
@@ -473,18 +473,15 @@ fn exec_anomalous_oculus_command_invoke(action: i64)
         if previous != action_canvas then return end if
     end if
     if action == action_theme then surface = previous
-    else if action == action_source_plain then
+    else if exec_anomalous_oculus_canvas_source_index(action) != 0 then
         surface = previous
-        choice = 1
-    else if action == action_source_field then
-        surface = previous
-        choice = 2
+        choice = exec_anomalous_oculus_canvas_source_index(action)
     else if action == canvas_motion then
         surface = previous
-        choice = 3
+        choice = 4
     else if action == card_motion then
         surface = previous
-        choice = 4
+        choice = 5
     end if
 end fn
 
@@ -678,7 +675,7 @@ end fn
 # Idle wakes are opportunities to advance one step, not a wall clock.
 # A zero budget keeps the service blocked on real input.
 fn exec_anomalous_oculus_canvas_wakes() -> i64
-    if particles == 0 then return 0 end if
+    if canvas_source == action_source_plain then return 0 end if
     if surface != 0 then return 0 end if
     if wiring != 0 then return 0 end if
     if holding != 0 then return 0 end if
@@ -749,9 +746,19 @@ fn exec_anomalous_oculus_canvas_ripple()
 end fn
 
 fn exec_anomalous_oculus_canvas_paint()
+    # The shader is the opaque base. Its one command must precede every
+    # layer, including the clip for optional click feedback.
+    if canvas_source == canvas_ember_tide then
+        let done = exec_anomalous_vessel_workspace_ember_tide(canvas_phase, exec_anomalous_oculus_theme_light())
+        if ripple_age > 0 then
+            exec_anomalous_oculus_draw_layer(0, 33, 1024, 735, 255)
+            exec_anomalous_oculus_canvas_ripple()
+        end if
+        return
+    end if
     exec_anomalous_oculus_draw_layer(0, 33, 1024, 735, 255)
     exec_anomalous_oculus_draw_box(0, 33, 1024, 735, exec_anomalous_oculus_theme_field())
-    if particles == 0 then return end if
+    if canvas_source == action_source_plain then return end if
     let mut cool: i64 = 0x35b6a7
     if exec_anomalous_oculus_theme_light() == 1 then cool = 0x167b78 end if
     let drift = exec_anomalous_oculus_canvas_wave(canvas_phase) / 384
@@ -1189,17 +1196,17 @@ fn exec_anomalous_oculus_tooltip_detail(x: i64, y: i64, action: i64)
         let mut theme = "Dark"
         if exec_anomalous_oculus_theme_light() == 1 then theme = "Light" end if
         exec_anomalous_oculus_text_label(x, y, 11, dim, theme)
-        let mut mode = "Plain background"
-        if particles == 1 then mode = "Particle field" end if
+        let mode = exec_anomalous_oculus_command_title(canvas_source)
         exec_anomalous_oculus_text_label(x + 46, y, 11, dim, "/")
         exec_anomalous_oculus_text_label(x + 65, y, 11, dim, mode)
     else if action == desktop_layer then
-        let mut state = "Plain background"
-        if particles == 1 then
-            state = "Particle field    /    Paused"
-            if exec_anomalous_oculus_canvas_motion_enabled() == 1 then state = "Particle field    /    Motion on" end if
+        let mode = exec_anomalous_oculus_command_title(canvas_source)
+        exec_anomalous_oculus_text_label(x, y, 11, dim, mode)
+        if canvas_source != action_source_plain then
+            let mut state = "/    Paused"
+            if exec_anomalous_oculus_canvas_motion_enabled() == 1 then state = "/    Motion on" end if
+            exec_anomalous_oculus_text_label(x + exec_anomalous_oculus_text_measure(mode, 11, 0) + 14, y, 11, dim, state)
         end if
-        exec_anomalous_oculus_text_label(x, y, 11, dim, state)
     else if action == action_activity then
         exec_anomalous_oculus_text_label(x, y, 11, dim, "Input events")
         exec_anomalous_oculus_text_number(x + 83, y, 11, dim, events)
@@ -1583,7 +1590,7 @@ fn exec_anomalous_oculus_palette_status(action: i64) -> text
         if exec_anomalous_oculus_drawer_edge() == drawer_left then return "LEFT" end if
         return "BOTTOM"
     end if
-    if action == action_source_plain + particles then return "ACTIVE" end if
+    if action == canvas_source then return "ACTIVE" end if
     return ""
 end fn
 
@@ -1597,6 +1604,42 @@ fn exec_anomalous_oculus_shortcut_button(x: i64, y: i64, width: i64, action: i64
     end if
     exec_anomalous_oculus_draw_border(x, y, width, 26, exec_anomalous_oculus_theme_rule())
     exec_anomalous_oculus_text_centred(x + width / 2, y + 9, 11, tone, label)
+end fn
+
+# Small source swatches use ordinary strokes. Even while previewing
+# Ember tide we only ever issue a single full-screen shader command.
+fn exec_anomalous_oculus_canvas_swatch(action: i64, y: i64)
+    let accent = exec_anomalous_oculus_theme_accent()
+    let dim = exec_anomalous_oculus_theme_dim()
+    let mut border = exec_anomalous_oculus_theme_rule()
+    if action == canvas_source then
+        border = accent
+        exec_anomalous_oculus_text_tracked(675, y + 11, 9, dim, "ACTIVE", 81)
+    end if
+    exec_anomalous_oculus_draw_box(748, y, 52, 30, exec_anomalous_oculus_theme_field())
+    exec_anomalous_oculus_draw_border(748, y, 52, 30, border)
+    if action == action_source_field then
+        exec_anomalous_oculus_draw_stroke(755, y + 20, 769, y + 8, dim)
+        exec_anomalous_oculus_draw_stroke(769, y + 8, 782, y + 21, dim)
+        exec_anomalous_oculus_draw_stroke(782, y + 21, 792, y + 12, dim)
+        exec_anomalous_oculus_draw_stroke(769, y + 8, 792, y + 12, dim)
+        exec_anomalous_oculus_draw_box(754, y + 19, 3, 3, dim)
+        exec_anomalous_oculus_draw_box(768, y + 7, 3, 3, accent)
+        exec_anomalous_oculus_draw_box(781, y + 20, 3, 3, dim)
+        exec_anomalous_oculus_draw_box(791, y + 11, 3, 3, accent)
+    else if action == canvas_ember_tide then
+        let mut band: i64 = 0
+        while band < 3 do
+            let mut tone = accent
+            if band == 2 then tone = dim end if
+            let top = y + 13 + band * 4
+            exec_anomalous_oculus_draw_stroke(753, top, 761, top - 2, tone)
+            exec_anomalous_oculus_draw_stroke(761, top - 2, 773, top + 1, tone)
+            exec_anomalous_oculus_draw_stroke(773, top + 1, 783, top - 5, tone)
+            exec_anomalous_oculus_draw_stroke(783, top - 5, 794, top - 6, tone)
+            band = band + 1
+        end while
+    end if
 end fn
 
 # A row is both a keyboard choice and a pointer target. The filter counts
@@ -1643,6 +1686,13 @@ fn exec_anomalous_oculus_inlay_row(action: i64)
         if action >= bind_start then target = exec_anomalous_oculus_shortcut_action(action - bind_start) end if
     end if
     if surface == action_category_display then y = 537 end if
+    if exec_anomalous_oculus_canvas_source_index(action) != 0 then
+        y = 239 + (index - 1) * 42
+        tall = 38
+    else if action == canvas_motion then
+        y = 365
+        tall = 50
+    else if action == card_motion then y = 419 end if
     exec_anomalous_oculus_input_hit_region(213, y, 598, tall, action)
     if hovered == action then
         exec_anomalous_oculus_draw_box(
@@ -1658,6 +1708,12 @@ fn exec_anomalous_oculus_inlay_row(action: i64)
     let mut tone = exec_anomalous_oculus_theme_ink()
     if editing != 0 then
         if index == choice then tone = exec_anomalous_oculus_theme_accent() end if
+    end if
+    if exec_anomalous_oculus_canvas_source_index(action) != 0 then
+        exec_anomalous_oculus_text_label(224, y + 14, 13, tone, exec_anomalous_oculus_command_title(action))
+        exec_anomalous_oculus_text_label(386, y + 15, 11, exec_anomalous_oculus_theme_dim(), exec_anomalous_oculus_command_detail(action))
+        exec_anomalous_oculus_canvas_swatch(action, y + 4)
+        return
     end if
     let mut top = y + 11
     if tall == 33 then top = y + 12 end if
@@ -1697,16 +1753,6 @@ fn exec_anomalous_oculus_inlay_row(action: i64)
         return
     end if
     exec_anomalous_oculus_shortcut_keycap(target, 798, top + 1)
-    if target == action_source_plain then
-        if particles == 0 then
-            exec_anomalous_oculus_draw_rounded(788, top, 9, 9, 4, exec_anomalous_oculus_theme_accent())
-        end if
-    end if
-    if target == action_source_field then
-        if particles == 1 then
-            exec_anomalous_oculus_draw_rounded(788, top, 9, 9, 4, exec_anomalous_oculus_theme_accent())
-        end if
-    end if
 end fn
 
 fn exec_anomalous_oculus_palette_find_glyph(x: i64, y: i64, tone: i64)
@@ -1752,7 +1798,7 @@ fn exec_anomalous_oculus_palette_arrow(action: i64, x: i64, y: i64, direction: i
     exec_anomalous_oculus_draw_stroke(x - 2 * direction, y + 17, x + 2 * direction, y + 13, tone)
 end fn
 
-# Each bit denotes an action ID (1..39 or 47..48) or binding slot (50..62).
+# Each bit denotes an action ID (1..39 or 47..49) or binding slot (50..62).
 # Score once per paint. Replay each rank in catalogue order.
 fn exec_anomalous_oculus_palette_emit(mask: i64)
     let mut bits = mask
@@ -1770,7 +1816,7 @@ fn exec_anomalous_oculus_palette_paint()
     let mut prefix: i64 = 0
     let mut other: i64 = 0
     let mut action: i64 = 1
-    let mut stop = card_motion + 1
+    let mut stop = bind_start
     if palette_scope == palette_keys then
         action = bind_start
         stop = bind_start + binding_count
@@ -2181,15 +2227,16 @@ fn exec_anomalous_oculus_inlay_paint()
         exec_anomalous_oculus_inlay_row(action_theme)
         exec_anomalous_oculus_inlay_row(action_source_plain)
         exec_anomalous_oculus_inlay_row(action_source_field)
+        exec_anomalous_oculus_inlay_row(canvas_ember_tide)
         exec_anomalous_oculus_inlay_row(canvas_motion)
         exec_anomalous_oculus_inlay_row(card_motion)
         let mut theme = "Dark theme"
         if exec_anomalous_oculus_theme_light() == 1 then theme = "Light theme" end if
         exec_anomalous_oculus_text_label(224, 525, 13, exec_anomalous_oculus_theme_ink(), theme)
-        let mut state = "Particle motion paused"
+        let mut state = "Canvas motion paused"
         if exec_anomalous_oculus_canvas_motion_enabled() == 1 then
-            state = "Particle motion enabled"
-            if particles == 0 then state = "Motion enabled for Particle field" end if
+            state = "Canvas motion enabled"
+            if canvas_source == action_source_plain then state = "Motion enabled for animated backgrounds" end if
         end if
         exec_anomalous_oculus_text_label(340, 525, 13, exec_anomalous_oculus_theme_ink(), state)
         exec_anomalous_oculus_text_label(
@@ -2442,6 +2489,7 @@ fn exec_anomalous_oculus_input_wait() -> i64
 end fn
 
 fn main() -> i64
+    canvas_source = action_source_field
     left_bounds = exec_anomalous_oculus_card_bounds(62, 195, 430, 398)
     right_bounds = exec_anomalous_oculus_card_bounds(532, 195, 430, 398)
     # Input starts with Pointer and Keyboard in the same free rectangles.
