@@ -70,7 +70,7 @@ Desks, the command palette, Reactor and Settings are on the right.
 | S | Open Appearance, Keyboard shortcuts, Display or Drawer settings. |
 | D | Open or close the drawer. Select a tool with the pointer or Up, Down and Enter. |
 | C or T | Open Canvas to choose a background and motion, or press T to switch theme. |
-| M | Enable or pause particle drift. Click empty canvas to send a ripple through the field. |
+| M | Toggle canvas motion. Click the empty canvas for a ripple while motion is running. |
 | Escape | Cancel shortcut capture, dismiss an inlay or leave a stage. |
 | Q from the desk | Return to the bootstrap shell. Type `desktop` and press Enter for a fresh session. |
 
@@ -142,7 +142,7 @@ Hold **Shift** for steps of 0.1 percentage point.
 The top edge and the upper half of either side put the drawer in the
 UNIBAR, just before Activity. At exactly 50% it stays on the side. The
 bottom always opens upward. Turn off **Slide animation** for immediate
-opening. This setting is independent of particle motion. Search for
+opening. This setting is independent of canvas motion. Search for
 `drawer` in the command palette to find both the drawer and its settings.
 
 Card motion starts on. Press **Enter** to stage the selected card, then
@@ -151,10 +151,18 @@ change. Dragging and Shift+Arrow follow input directly. To make layout
 changes immediate, turn off **Card motion** in **Canvas** or find it
 with **Ctrl+K**. Both desks share this [session preference](docs/adr/0003-settle-guest-card-layouts.md).
 
-Particle motion starts paused. Try **C → Enable particle motion → Escape** or search for
-**motion** in the palette. Both desks share the preference. The field
-holds still during a drag, in Wiring and under an inlay. Plain keeps the
-preference for the next time you choose Particle field.
+Press **C** or open **Settings → Appearance** to choose a backdrop.
+Canvas shows the active source with an outlined swatch. Plain uses the
+theme colour. Particle field starts selected and responds to the pointer.
+For [Ember tide](docs/adr/0007-select-a-built-in-canvas-shader.md),
+press **Down** three times, **Enter** and **Escape**. You can also press
+**Ctrl+K**, type `shader` and press **Enter**. Try **T** for the other palette.
+
+Canvas motion starts paused. Press **M** to animate Particle field or
+Ember tide. Both desks share the backdrop and motion setting for the
+session. An open inlay, Wiring or a held pointer pauses the animation.
+Plain keeps the setting for the next animated source. Card motion is
+independent.
 
 Oculus composites the canvas, desk cards, shadows, inlays, UNIBAR, hints,
 edge shading and pointer in order. Dragging a card makes the whole group
@@ -189,7 +197,7 @@ another key. A fresh CPU session shows **Direct**.
 
 The guest uses a fixed 1024 × 768 RGB8 output, a US set-1 keyboard and a
 relative pointer. It redraws on input, during short transitions and while
-particle motion is active.
+canvas motion is active.
 User-supplied shaders, image and movie providers,
 persistent profiles, editing connections and the server-backed HTML control are outside
 this guest profile. The controls below describe the Linux targets.

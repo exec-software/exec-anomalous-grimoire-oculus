@@ -29,6 +29,7 @@ pub const drawer_slide: i64 = 45
 pub const drawer_map: i64 = 46
 pub const atoma_status: i64 = 47
 pub const card_motion: i64 = 48
+pub const canvas_ember_tide: i64 = 49
 pub const bind_start: i64 = 50
 pub const binding_count: i64 = 13
 
@@ -41,6 +42,14 @@ end fn
 
 pub fn exec_anomalous_oculus_card_motion_toggle()
     cards_animate = 1 - cards_animate
+end fn
+
+# Canvas rows follow Theme. Keep the shared Lambda action IDs stable.
+pub fn exec_anomalous_oculus_canvas_source_index(action: i64) -> i64
+    if action == action_source_plain then return 1 end if
+    if action == action_source_field then return 2 end if
+    if action == canvas_ember_tide then return 3 end if
+    return 0
 end fn
 
 pub fn exec_anomalous_oculus_canvas_motion_enabled() -> i64
@@ -63,9 +72,10 @@ pub fn exec_anomalous_oculus_command_title(action: i64) -> text
     if action == drawer_toggle then return "Drawer" end if
     if action == drawer_settings then return "Drawer settings" end if
     if action == card_motion then return "Card motion" end if
+    if action == canvas_ember_tide then return "Ember tide" end if
     if action == canvas_motion then
-        if canvas_live == 1 then return "Pause particle motion" end if
-        return "Enable particle motion"
+        if canvas_live == 1 then return "Pause canvas motion" end if
+        return "Enable canvas motion"
     end if
     if action == workspace_tab then return "Workspace" end if
     if action == input_tab then return "Input" end if
@@ -343,9 +353,8 @@ pub fn exec_anomalous_oculus_palette_settings_action(action: i64) -> i64
     if action >= action_category_appearance then
         if action <= action_theme then return 1 end if
     end if
-    if action >= action_canvas then
-        if action <= action_source_field then return 1 end if
-    end if
+    if action == action_canvas then return 1 end if
+    if exec_anomalous_oculus_canvas_source_index(action) != 0 then return 1 end if
     if action == canvas_motion then return 1 end if
     if action == card_motion then return 1 end if
     if action == drawer_settings then return 1 end if
@@ -361,7 +370,8 @@ fn exec_anomalous_oculus_palette_keywords(action: i64) -> text
     if action == action_theme then return "dark light colors appearance" end if
     if action == action_canvas then return "wallpaper background appearance" end if
     if action == action_source_plain then return "solid canvas" end if
-    if action == action_source_field then return "shader animated canvas background" end if
+    if action == action_source_field then return "animated canvas background mesh" end if
+    if action == canvas_ember_tide then return "shader animated canvas background waves wallpaper" end if
     if action == canvas_motion then return "animation particles drift ripple effects" end if
     if action == card_motion then return "animate animation transitions layout reduced motion" end if
     if action == drawer_settings then return "edge position anchor slide panel" end if
@@ -504,13 +514,14 @@ pub fn exec_anomalous_oculus_command_detail(action: i64) -> text
     if action == action_canvas then return "Choose a theme and a background." end if
     if action == action_source_plain then return "Use the Lambda field with a soft vignette." end if
     if action == action_source_field then return "Draw a field that responds to the pointer." end if
+    if action == canvas_ember_tide then return "Draw waves of light with a built-in shader." end if
     if action == card_motion then
         if cards_animate == 1 then return "Turn off transitions between card layouts." end if
         return "Turn on transitions between card layouts."
     end if
     if action == canvas_motion then
-        if canvas_live == 1 then return "Hold the particle field in place." end if
-        return "Let the particle field drift and ripple on click."
+        if canvas_live == 1 then return "Hold the current backdrop in place." end if
+        return "Animate the field or shader and ripple on click."
     end if
     if action == action_quit then return "End this session and return to the shell." end if
     if action == history_undo then return "Restore this desk before the last edit." end if
