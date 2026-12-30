@@ -1891,60 +1891,195 @@ fn exec_anomalous_oculus_display_preferred(x: i64, y: i64)
     exec_anomalous_oculus_text_label(pen + 25, y, 14, dim, "Hz")
 end fn
 
-fn exec_anomalous_oculus_inlay_display()
-    exec_anomalous_oculus_text_tracked(224, 155, 10, exec_anomalous_oculus_theme_dim(), "CURRENT OUTPUT", 105)
-    exec_anomalous_oculus_draw_border(224, 185, 204, 153, exec_anomalous_oculus_theme_rule())
-    exec_anomalous_oculus_draw_corners(224, 185, 204, 153, exec_anomalous_oculus_theme_accent())
-    exec_anomalous_oculus_text_centred(326, 254, 18, exec_anomalous_oculus_theme_ink(), "1024 x 768")
+# Fit the desk to the monitor at 3/16 scale. Use only its bounds and focus,
+# so the preview never reads back a surface or registers another hit region.
+fn exec_anomalous_oculus_display_card(index: i64)
+    let box = exec_anomalous_oculus_desk_card_layer(index)
+    if box == 0 then return end if
+    let x = 230 + exec_anomalous_oculus_card_x(box) * 3 / 16
+    let y = 189 + exec_anomalous_oculus_card_y(box) * 3 / 16
+    let w = exec_anomalous_oculus_card_width(box) * 3 / 16
+    let h = exec_anomalous_oculus_card_height(box) * 3 / 16
+    let mut tone = exec_anomalous_oculus_theme_dim()
+    let mut fill = exec_anomalous_oculus_theme_tint(tone, 9)
+    if index == selected then
+        tone = exec_anomalous_oculus_theme_accent()
+        fill = exec_anomalous_oculus_theme_tint(tone, 13)
+    end if
+    exec_anomalous_oculus_draw_box(x, y, w, h, fill)
+    exec_anomalous_oculus_draw_border(x, y, w, h, exec_anomalous_oculus_theme_rule())
+    exec_anomalous_oculus_draw_corners(x, y, w, h, tone)
+    exec_anomalous_oculus_draw_box(x + 6, y + 6, 3, 3, tone)
+    exec_anomalous_oculus_draw_box(x + 12, y + 7, w / 4, 1, tone)
+end fn
+
+fn exec_anomalous_oculus_display_preview()
+    let rule = exec_anomalous_oculus_theme_rule()
+    let accent = exec_anomalous_oculus_theme_accent()
+    exec_anomalous_oculus_draw_border(224, 185, 204, 153, rule)
+    exec_anomalous_oculus_draw_corners(224, 185, 204, 153, accent)
+    exec_anomalous_oculus_draw_box(230, 189, 192, 6, rule)
+    exec_anomalous_oculus_draw_box(230, 189, 6, 6, accent)
+    exec_anomalous_oculus_draw_box(309 + desk * 17, 194, 16, 1, accent)
+    if wiring == 1 then
+        let mut index: i64 = 0
+        while index < 2 do
+            let y = 189 + (245 + index * 162) * 3 / 16
+            let mut tone = exec_anomalous_oculus_theme_dim()
+            if index == selected then tone = accent end if
+            exec_anomalous_oculus_draw_border(256, y, 43, 19, rule)
+            exec_anomalous_oculus_draw_box(299, y + 9, 53, 1, tone)
+            exec_anomalous_oculus_draw_border(352, y, 43, 19, tone)
+            index = index + 1
+        end while
+    else
+        exec_anomalous_oculus_display_card(1 - selected)
+        exec_anomalous_oculus_display_card(selected)
+    end if
     exec_anomalous_oculus_draw_box(326, 338, 1, 12, exec_anomalous_oculus_theme_line_tone())
     exec_anomalous_oculus_draw_box(305, 350, 43, 1, exec_anomalous_oculus_theme_line_tone())
+end fn
 
-    # Word 12 identifies the active renderer. PCI discovery by itself
-    # says nothing about who rendered the frame or owns the monitor.
-    let backend = exec_anomalous_vessel_workspace_display_word(12)
-    let mut hosted: i64 = 0
-    let mut device = exec_anomalous_vesper_radeon_description(adapter)
-    let mut renderer = "Oculus / CPU vectors"
-    if backend == 1 then
-        hosted = 1
-        device = "AMD Radeon"
-        renderer = "Vesper / GPU compute"
-    else if backend == 2 then
-        hosted = 1
-        device = "Mesa software"
-        renderer = "Vesper / CPU reference"
+fn exec_anomalous_oculus_display_stage(x: i64, title: text, name: text, detail: text)
+    let dim = exec_anomalous_oculus_theme_dim()
+    let width = exec_anomalous_oculus_text_measure(title, 10, 90)
+    exec_anomalous_oculus_text_tracked(x - width / 2, 439, 10, dim, title, 90)
+    exec_anomalous_oculus_text_centred(x, 461, 17, exec_anomalous_oculus_theme_ink(), name)
+    exec_anomalous_oculus_text_centred(x, 488, 12, dim, detail)
+end fn
+
+fn exec_anomalous_oculus_display_link(x: i64, y: i64)
+    let tone = exec_anomalous_oculus_theme_line_tone()
+    exec_anomalous_oculus_draw_box(x + 25, y, 158, 1, exec_anomalous_oculus_theme_rule())
+    exec_anomalous_oculus_draw_stroke(x + 178, y - 4, x + 182, y, tone)
+    exec_anomalous_oculus_draw_stroke(x + 178, y + 4, x + 182, y, tone)
+end fn
+
+fn exec_anomalous_oculus_display_symbols(y: i64, retired: i64)
+    let tone = exec_anomalous_oculus_theme_dim()
+    let accent = exec_anomalous_oculus_theme_accent()
+    exec_anomalous_oculus_draw_border(296, y - 8, 17, 17, tone)
+    exec_anomalous_oculus_draw_box(301, y - 3, 7, 7, accent)
+    let mut pin: i64 = 0
+    while pin < 3 do
+        let offset = pin * 4 - 4
+        exec_anomalous_oculus_draw_box(304 + offset, y - 11, 1, 3, tone)
+        exec_anomalous_oculus_draw_box(304 + offset, y + 9, 1, 3, tone)
+        exec_anomalous_oculus_draw_box(293, y + offset, 3, 1, tone)
+        exec_anomalous_oculus_draw_box(313, y + offset, 3, 1, tone)
+        pin = pin + 1
+    end while
+    exec_anomalous_oculus_display_link(304, y)
+    if retired == 1 then
+        exec_anomalous_oculus_draw_box(502, y - 5, 19, 1, accent)
+        exec_anomalous_oculus_draw_box(520, y - 5, 1, 11, accent)
+        exec_anomalous_oculus_draw_box(504, y + 5, 17, 1, accent)
+        exec_anomalous_oculus_draw_stroke(502, y - 5, 507, y - 10, accent)
+        exec_anomalous_oculus_draw_stroke(502, y - 5, 507, y, accent)
+    else
+        exec_anomalous_oculus_draw_box(501, y - 4, 20, 1, tone)
+        exec_anomalous_oculus_draw_stroke(517, y - 8, 521, y - 4, tone)
+        exec_anomalous_oculus_draw_stroke(517, y, 521, y - 4, tone)
+        exec_anomalous_oculus_draw_box(503, y + 4, 20, 1, accent)
+        exec_anomalous_oculus_draw_stroke(507, y, 503, y + 4, accent)
+        exec_anomalous_oculus_draw_stroke(507, y + 8, 503, y + 4, accent)
+    end if
+    exec_anomalous_oculus_display_link(512, y)
+    exec_anomalous_oculus_draw_border(709, y - 9, 23, 16, tone)
+    exec_anomalous_oculus_draw_box(720, y + 7, 1, 3, tone)
+    exec_anomalous_oculus_draw_box(714, y + 10, 13, 1, tone)
+    exec_anomalous_oculus_draw_box(712, y + 3, 17, 1, accent)
+end fn
+
+fn exec_anomalous_oculus_display_hosted(backend: i64) -> i64
+    if backend == 1 then return 1 end if
+    if backend == 2 then return 1 end if
+    return 0
+end fn
+
+fn exec_anomalous_oculus_display_path(backend: i64, path: i64)
+    let mut retired: i64 = 0
+    let mut renderer = "Oculus"
+    let mut engine = "CPU vectors"
+    let mut transfer = "Unreported"
+    let mut method = "Unknown path"
+    let mut scanout = "Threshold"
+    let mut output = "Framebuffer"
+    if exec_anomalous_oculus_display_hosted(backend) == 1 then
+        renderer = "Radeon"
+        engine = "Vesper compute"
+        if backend == 2 then
+            renderer = "Mesa"
+            engine = "CPU reference"
+        end if
+        transfer = "OpenGL"
+        method = "Host surface"
+        scanout = "Host display"
+        output = "Host managed"
+    else if backend == 0 then
+        if path == 7 then
+            retired = 1
+            transfer = "CPU fallback"
+            method = "Queue retired"
+        else if path == 0 then
+            transfer = "Direct"
+            method = "CPU rows"
+        end if
     else if backend == 3 then
-        renderer = "Vesper / Radeon via QEMU"
+        renderer = "Radeon"
+        engine = "Vesper via QEMU"
+        if path == 3 then
+            transfer = "OpenGL"
+            method = "RGB8 readback"
+        else if path == 5 then
+            transfer = "SDMA"
+            method = "SDM1 / Host addresses"
+        else if path == 6 then
+            transfer = "SDMA"
+            method = "SDM2 / Guest addresses"
+        end if
     else if backend == 4 then
-        renderer = "Vesper / Mesa reference via QEMU"
-    end if
-    let mut heading = "PCI ADAPTER"
-    let mut discovery = "Vesper / Radeon + EDID"
-    let mut scanout = "Threshold framebuffer"
-    let mut note = "EDID describes the display preference. Output stays fixed."
-    if hosted == 1 then
-        heading = "RENDER DEVICE"
-        discovery = "Host OpenGL context"
-        scanout = "Managed by host"
-        note = "The host controls the monitor and display mode."
+        renderer = "Mesa"
+        engine = "Reference via QEMU"
+        if path == 4 then
+            transfer = "OpenGL"
+            method = "RGB8 readback"
+        end if
     end if
 
+    exec_anomalous_oculus_display_symbols(418, retired)
+    exec_anomalous_oculus_display_stage(304, "RENDERER", renderer, engine)
+    exec_anomalous_oculus_display_stage(512, "TRANSFER", transfer, method)
+    exec_anomalous_oculus_display_stage(720, "SCANOUT", scanout, output)
+end fn
+
+fn exec_anomalous_oculus_inlay_display()
     let dim = exec_anomalous_oculus_theme_dim()
     let ink = exec_anomalous_oculus_theme_ink()
+    exec_anomalous_oculus_text_tracked(224, 155, 10, dim, "CURRENT OUTPUT", 105)
+    exec_anomalous_oculus_display_preview()
+    exec_anomalous_oculus_text_label(480, 153, 22, ink, "1024 x 768")
+    exec_anomalous_oculus_text_label(622, 161, 12, dim, "Fixed   /   4:3   /   RGB8")
+
+    # Provider and live transfer come from the workspace. PCI and EDID
+    # describe the guest output even when the renderer runs on the host.
+    let backend = exec_anomalous_vessel_workspace_display_word(12)
+    let mut heading = "PCI ADAPTER"
+    let mut device = exec_anomalous_vesper_radeon_description(adapter)
+    let mut note = "EDID describes the display preference. Output stays fixed."
+    if exec_anomalous_oculus_display_hosted(backend) == 1 then
+        heading = "RENDER DEVICE"
+        device = "AMD Radeon"
+        if backend == 2 then device = "Mesa software" end if
+        note = "The host controls the monitor and display mode."
+    end if
     exec_anomalous_oculus_text_tracked(480, 202, 10, dim, heading, 90)
     exec_anomalous_oculus_text_label(480, 227, 16, ink, device)
-    exec_anomalous_oculus_text_tracked(480, 279, 10, dim, "DISCOVERY", 90)
-    exec_anomalous_oculus_text_label(480, 305, 16, ink, discovery)
+    exec_anomalous_oculus_text_tracked(480, 279, 10, dim, "EDID PREFERRED", 90)
+    if exec_anomalous_oculus_display_hosted(backend) == 1 then exec_anomalous_oculus_text_label(480, 305, 14, dim, "Unavailable")
+    else exec_anomalous_oculus_display_preferred(480, 305) end if
     exec_anomalous_oculus_draw_box(224, 367, 576, 1, exec_anomalous_oculus_theme_rule())
-    exec_anomalous_oculus_text_tracked(224, 384, 10, dim, "RENDERER", 90)
-    exec_anomalous_oculus_text_label(374, 382, 14, ink, renderer)
-    exec_anomalous_oculus_text_tracked(224, 417, 10, dim, "EDID PREFERRED", 90)
-    if hosted == 1 then exec_anomalous_oculus_text_label(374, 415, 14, dim, "Unavailable")
-    else exec_anomalous_oculus_display_preferred(374, 415) end if
-    exec_anomalous_oculus_text_tracked(224, 455, 10, dim, "SCANOUT", 90)
-    exec_anomalous_oculus_text_label(374, 453, 14, ink, scanout)
-    exec_anomalous_oculus_text_tracked(224, 493, 10, dim, "MODE", 90)
-    exec_anomalous_oculus_text_label(374, 491, 14, ink, "Fixed   /   4:3   /   RGB8")
+    exec_anomalous_oculus_display_path(backend, exec_anomalous_vessel_workspace_display_word(13))
     exec_anomalous_oculus_inlay_row(action_settings)
     exec_anomalous_oculus_text_label(224, 613, 11, dim, note)
 end fn
@@ -2172,7 +2307,7 @@ fn exec_anomalous_oculus_surface_cursor()
     exec_anomalous_oculus_draw_stroke(px + 14, py + 12, px, py, outline)
 end fn
 
-fn exec_anomalous_oculus_surface_frame()
+fn exec_anomalous_oculus_surface_paint()
     hovered = 0
     exec_anomalous_oculus_canvas_paint()
     exec_anomalous_oculus_desk_paint()
@@ -2182,6 +2317,20 @@ fn exec_anomalous_oculus_surface_frame()
     exec_anomalous_oculus_canvas_falloff()
     exec_anomalous_oculus_surface_cursor()
     let done = exec_anomalous_vessel_workspace_present()
+end fn
+
+fn exec_anomalous_oculus_surface_frame()
+    let mut previous: i64 = 0
+    if surface == action_category_display then previous = exec_anomalous_vessel_workspace_display_word(13) end if
+    exec_anomalous_oculus_surface_paint()
+    # A failed submission already replayed its immutable scene on the CPU.
+    # Rebuild Display once so the retired queue disappears even at idle.
+    if previous < 3 then return end if
+    if previous <= 6 then
+        if exec_anomalous_vessel_workspace_display_word(13) == 7 then
+            exec_anomalous_oculus_surface_paint()
+        end if
+    end if
 end fn
 
 fn exec_anomalous_oculus_input_pointer_event(raw: i64)
