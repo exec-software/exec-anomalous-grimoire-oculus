@@ -163,7 +163,10 @@ dims the desk. The CPU rasterizes the geometry, gradients and
 [proportional outline text](https://github.com/exec-software/exec-anomalous-vessels-workspace-service/blob/main/src/uniscreen_outlines.md)
 into bounded rows. See the [Lambda comparison](https://github.com/exec-software/exec-anomalous/blob/main/notebook/Development/2026-12-27%20Lambda%20Rendering.md).
 
-Open **Settings → Display** to see the PCI adapter, renderer and scanout.
+Open **Settings → Display** for a miniature of the active desk and its
+[display path](docs/adr/0006-show-the-active-display-path.md). The outline
+follows the selected card, layout and sizing. Wiring shows the two routes.
+Follow the icons from renderer through transfer to scanout.
 [Vesper Radeon](https://github.com/exec-software/exec-anomalous-vesper-radeon)
 is the AMD display familiar. Its discovery code runs inside the guest.
 QEMU normally exposes its own VGA adapter. Multiple candidates leave the
@@ -178,9 +181,11 @@ from the **Mesa software** reference. The host controls scanout. The
 reported dimensions describe the rendered surface.
 
 With the [QEMU queue](docs/adr/0005-identify-queued-rendering.md), the
-guest keeps its own adapter, EDID and Threshold scanout. Only the
-renderer line changes to show Radeon or the explicit Mesa reference.
-If the queue retires, the next Display redraw reports CPU vectors.
+guest keeps its own adapter, EDID and Threshold scanout. The transfer
+stage identifies OpenGL readback, SDM1 with host-selected addresses or
+SDM2 with guest-selected addresses. If the queue retires while Display
+is visible, the inlay switches to **CPU fallback** without waiting for
+another key. A fresh CPU session shows **Direct**.
 
 The guest uses a fixed 1024 × 768 RGB8 output, a US set-1 keyboard and a
 relative pointer. It redraws on input, during short transitions and while
