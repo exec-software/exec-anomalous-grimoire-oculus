@@ -167,8 +167,14 @@ the timeline or press **Left** and **Right** to pause on a frame. Hold
 **Escape** discards it and returns to the page you opened it from.
 
 Canvas motion starts paused. Press **M** to animate Particle field or
-Ember tide. Both desks share the backdrop and motion setting for the
-session. Settings, Wiring or a held pointer pauses desktop motion.
+Ember tide. Both desks share the backdrop and motion setting.
+The [Canvas profile](docs/adr/0009-remember-applied-canvas-choices.md) restores
+the last applied source, theme, motion, palette and phase when the supervisor
+relaunches the desktop. With the QEMU launcher’s `--canvas-profile PATH`,
+a normal close also keeps that choice for the next boot. Animation ticks
+never update the saved phase.
+
+Settings, Wiring or a held pointer pauses desktop motion.
 The full-canvas preview has its own playback state.
 Plain keeps the setting for the next animated source. Card motion is
 independent.
