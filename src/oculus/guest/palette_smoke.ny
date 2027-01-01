@@ -362,7 +362,62 @@ fn exec_anomalous_oculus_reactor_test_views() -> i64
     return 0
 end fn
 
+fn exec_anomalous_oculus_palette_test_shortcut_search() -> i64
+    exec_anomalous_oculus_palette_test_type("")
+    let all = exec_anomalous_oculus_shortcut_search()
+    let mut index: i64 = 0
+    while index < binding_count do
+        if exec_anomalous_oculus_shortcut_search_slot(all, index) != index then return 230 end if
+        index = index + 1
+    end while
+    if exec_anomalous_oculus_shortcut_search_slot(all, -1) != -1 then return 231 end if
+    if exec_anomalous_oculus_shortcut_search_slot(all, binding_count) != -1 then return 232 end if
+    exec_anomalous_oculus_palette_test_type("undo")
+    if exec_anomalous_oculus_shortcut_search_slot(exec_anomalous_oculus_shortcut_search(), 0) != 9 then return 233 end if
+    exec_anomalous_oculus_palette_test_type("key u")
+    if exec_anomalous_oculus_shortcut_search() != 0 then return 234 end if
+    if exec_anomalous_oculus_shortcut_assign(9, 117, 2) != 0 then return 235 end if
+    if exec_anomalous_oculus_shortcut_search() != 10 then return 236 end if
+    exec_anomalous_oculus_palette_test_type("unbound")
+    if exec_anomalous_oculus_shortcut_assign(9, 0, 0) != 0 then return 237 end if
+    if exec_anomalous_oculus_shortcut_search() != 10 then return 238 end if
+    exec_anomalous_oculus_shortcut_reset()
+    if exec_anomalous_oculus_shortcut_search() != 0 then return 239 end if
+    exec_anomalous_oculus_palette_query_clear()
+    return 0
+end fn
+
+fn exec_anomalous_oculus_palette_test_tutor() -> i64
+    exec_anomalous_oculus_palette_test_type("")
+    if exec_anomalous_oculus_tutor_matches(0) != 0 or exec_anomalous_oculus_tutor_matches(tutor_count + 1) != 0 then return 240 end if
+    exec_anomalous_oculus_palette_test_type("how do I remap a key")
+    if exec_anomalous_oculus_tutor_matches(tutor_shortcuts) != 1 then return 241 end if
+    exec_anomalous_oculus_palette_test_type("GPU")
+    if exec_anomalous_oculus_tutor_matches(tutor_display) != 1 then return 242 end if
+    exec_anomalous_oculus_palette_test_type("save project")
+    if exec_anomalous_oculus_tutor_matches(tutor_workbench) != 1 then return 243 end if
+    exec_anomalous_oculus_palette_test_type("widget settings")
+    if exec_anomalous_oculus_tutor_matches(tutor_card_settings) != 1 then return 244 end if
+    exec_anomalous_oculus_palette_test_type("permissions")
+    if exec_anomalous_oculus_command_rank(permission_hub) != 1 then return 246 end if
+    if exec_anomalous_oculus_palette_settings_action(permission_hub) != 1 then return 247 end if
+    exec_anomalous_oculus_palette_test_type("tutor")
+    if exec_anomalous_oculus_command_rank(tutor_library) != 1 then return 248 end if
+    exec_anomalous_oculus_palette_test_type("create file")
+    let mut id: i64 = 1
+    while id <= tutor_count do
+        if exec_anomalous_oculus_tutor_matches(id) != 0 then return 245 end if
+        id = id + 1
+    end while
+    exec_anomalous_oculus_palette_query_clear()
+    return 0
+end fn
+
 fn main() -> i64
+    let tutor = exec_anomalous_oculus_palette_test_tutor()
+    if tutor != 0 then return tutor end if
+    let search = exec_anomalous_oculus_palette_test_shortcut_search()
+    if search != 0 then return search end if
     let views = exec_anomalous_oculus_reactor_test_views()
     if views != 0 then return views end if
     let filter = exec_anomalous_oculus_reactor_test_search()

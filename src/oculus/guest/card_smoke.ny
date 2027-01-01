@@ -152,7 +152,7 @@ fn exec_anomalous_oculus_card_test_frame(box: i64) -> i64
         if exec_anomalous_oculus_card_contains(2, box, right - 1, y + row) != 1 then return 73 end if
         if exec_anomalous_oculus_card_contains(2, box, right, y + row) != 0 then return 74 end if
         # A rectangular peer under the cutouts still accepts both edges.
-        if exec_anomalous_oculus_card_contains(1, box, x, y + row) != 1 then return 75 end if
+        if exec_anomalous_oculus_card_contains(0, box, x, y + row) != 1 then return 75 end if
         if exec_anomalous_oculus_card_contains(3, box, x + w - 1, y + row) != 1 then return 76 end if
         row = row + 1
     end while
@@ -164,7 +164,106 @@ fn exec_anomalous_oculus_card_test_frame(box: i64) -> i64
     return 0
 end fn
 
+fn exec_anomalous_oculus_card_test_dial(box: i64, radius: i64) -> i64
+    if exec_anomalous_oculus_card_dial_radius(box) != radius then return 86 end if
+    let x = exec_anomalous_oculus_card_x(box)
+    let y = exec_anomalous_oculus_card_y(box)
+    let w = exec_anomalous_oculus_card_width(box)
+    let h = exec_anomalous_oculus_card_height(box)
+    let cx = x + w / 2
+    let cy = y + h / 2
+    let grip = exec_anomalous_oculus_card_grip_box(1, box)
+    let right = exec_anomalous_oculus_card_x(grip) + card_grip
+    let bottom = exec_anomalous_oculus_card_y(grip) + card_grip
+    if exec_anomalous_oculus_card_width(grip) != card_grip or exec_anomalous_oculus_card_height(grip) != card_grip then return 87 end if
+    if exec_anomalous_oculus_card_contains(1, box, right - 1, bottom - 1) != 1 then return 88 end if
+    if exec_anomalous_oculus_card_contains(1, box, right - card_grip, bottom - card_grip) != 1 then return 89 end if
+    if exec_anomalous_oculus_card_grip_box(2, box) != exec_anomalous_oculus_card_bounds(
+        x + w - card_grip, y + h - card_grip, card_grip, card_grip) then return 90 end if
+    if exec_anomalous_oculus_card_contains(1, box, cx, cy - radius - 1) != 0 then return 91 end if
+    if exec_anomalous_oculus_card_contains(1, box, cx, cy + radius) != 0 then return 92 end if
+    if exec_anomalous_oculus_card_contains(1, box, x, y) != 0 then return 93 end if
+    if exec_anomalous_oculus_card_contains(1, box, x + w - 1, y + h - 1) != 0 then return 94 end if
+    # Compare both reflected spans with each boundary pixel and the first
+    # pixel outside. Validate against the squared centre distance directly.
+    let mut row = radius
+    let mut edge: i64 = 0
+    let mut bands: i64 = 0
+    while row > 0 do
+        row = row - 1
+        let half = exec_anomalous_oculus_card_dial_span(radius, row, edge)
+        if half != edge then bands = bands + 1 end if
+        let inner = 2 * half - 1
+        let outer = 2 * half + 1
+        let dy = 2 * row + 1
+        if inner * inner + dy * dy > 4 * radius * radius then return 95 end if
+        if outer * outer + dy * dy <= 4 * radius * radius then return 96 end if
+        let mut side: i64 = 0
+        while side < 2 do
+            let py = cy + row - side * dy
+            if exec_anomalous_oculus_card_contains(1, box, cx - half, py) != 1 then return 97 end if
+            if exec_anomalous_oculus_card_contains(1, box, cx + half - 1, py) != 1 then return 98 end if
+            if exec_anomalous_oculus_card_contains(1, box, cx - half - 1, py) != 0 then return 99 end if
+            if exec_anomalous_oculus_card_contains(1, box, cx + half, py) != 0 then return 100 end if
+            side = side + 1
+        end while
+        edge = half
+    end while
+    if edge != radius or bands * 2 - 1 > 375 then return 101 end if
+    return 0
+end fn
+
+fn exec_anomalous_oculus_card_test_settings() -> i64
+    if exec_anomalous_oculus_card_settings_route(0) != 1 or exec_anomalous_oculus_card_settings_route(2) != 1 then return 102 end if
+    if exec_anomalous_oculus_card_settings_route(1) != 2 or exec_anomalous_oculus_card_settings_route(3) != 2 then return 103 end if
+    if exec_anomalous_oculus_card_settings_route(4) != 0 or exec_anomalous_oculus_card_settings_route(-1) != 0 then return 104 end if
+    if exec_anomalous_oculus_card_settings_toggle(0, 4) != 0 or exec_anomalous_oculus_card_settings_toggle(1, -1) != 0 then return 105 end if
+    if exec_anomalous_oculus_card_settings_toggle(-1, 1) != 0 or exec_anomalous_oculus_card_settings_toggle(2, 0) != 0 then return 106 end if
+    # Toggle one instrument at a time. Check its counterpart on the
+    # other desk and the six remaining instruments independently.
+    let mut id: i64 = 0
+    while id < 8 do
+        let desk = id / 4
+        let kind = id % 4
+        if exec_anomalous_oculus_card_settings_enabled(desk, kind) != 1 then return 107 end if
+        if exec_anomalous_oculus_card_settings_toggle(desk, kind) != 0 then return 108 end if
+        let mut other: i64 = 0
+        while other < 8 do
+            let enabled = exec_anomalous_oculus_card_settings_enabled(other / 4, other % 4)
+            if other == id then
+                if enabled != 0 then return 109 end if
+            else if enabled != 1 then return 110 end if
+            other = other + 1
+        end while
+        if exec_anomalous_oculus_card_settings_toggle(desk, kind) != 1 then return 111 end if
+        id = id + 1
+    end while
+    return 0
+end fn
+
 fn main() -> i64
+    exec_anomalous_oculus_card_meter_set(0, 2)
+    exec_anomalous_oculus_card_meter_set(0, 3)
+    exec_anomalous_oculus_card_meter_set(-1, 1)
+    if exec_anomalous_oculus_card_meter(0) != 2 or exec_anomalous_oculus_card_meter(1) != 0 then return 91 end if
+    exec_anomalous_oculus_card_meter_set(0, 0)
+    if exec_anomalous_oculus_card_meter_percent(0) != -1 or exec_anomalous_oculus_card_meter_percent(65538) != -1 then return 92 end if
+    if exec_anomalous_oculus_card_meter_percent(24 * 65536 + 4) != 17 then return 93 end if
+    if exec_anomalous_oculus_card_meter_percent(1792 * 65536 + 1792) != 100 then return 94 end if
+    if exec_anomalous_oculus_card_meter_percent(4294967296) != -1 or exec_anomalous_oculus_card_meter_percent(65536) != 0 then return 95 end if
+    let options = exec_anomalous_oculus_card_test_settings()
+    if options != 0 then return options end if
+    if exec_anomalous_oculus_card_header(0) != 1 or exec_anomalous_oculus_card_header(1) != 0 then return 83 end if
+    if exec_anomalous_oculus_card_header(2) != 1 or exec_anomalous_oculus_card_header(3) != 2 then return 84 end if
+    if exec_anomalous_oculus_card_header(4) != 1 or exec_anomalous_oculus_card_contains(1, 0, 0, 0) != 0 then return 85 end if
+    let dial = exec_anomalous_oculus_card_test_dial(exec_anomalous_oculus_card_bounds(781, 482, 235, 230), 107)
+    if dial != 0 then return dial end if
+    let normal = exec_anomalous_oculus_card_test_dial(exec_anomalous_oculus_card_bounds(532, 195, 430, 398), 191)
+    if normal != 0 then return normal end if
+    let wide = exec_anomalous_oculus_card_test_dial(exec_anomalous_oculus_card_test_layer(8, 56, 1008, 656, 191), 320)
+    if wide != 0 then return wide end if
+    let tall = exec_anomalous_oculus_card_test_dial(exec_anomalous_oculus_card_test_layer(16, 74, 235, 635, 247), 109)
+    if tall != 0 then return tall end if
     let minimum = exec_anomalous_oculus_card_bounds(781, 482, card_min_width, card_min_height)
     let frame = exec_anomalous_oculus_card_test_frame(minimum)
     if frame != 0 then return frame end if

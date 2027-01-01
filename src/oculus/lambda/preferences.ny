@@ -24,7 +24,7 @@ fn category_name(id: text) -> text
     if id == "shortcuts" then return "Shortcuts" end if
     if id == "display" then return "Display" end if
     if id == "storage" then return "Storage" end if
-    return "Access"
+    return "Permissions"
 end fn
 
 pub fn tool_box(palette: bool, w: i32, h: i32) -> Control
@@ -151,8 +151,11 @@ pub fn tool_controls(items: array<Control>, t: tool_state, palette: bool, w: i32
         items.push(apply)
         items.push(schedule)
     else if t.category == "access" then
-        items.push(region(box, "access", "Monitor access", x, 330, span, 137, granted))
-        items.push(region(box, "activity", "Activity", x, 480, span, 137, false))
+        items.push(region(box, "permissions.agents", "Agents", x, 300, span, 112, false))
+        items.push(region(box, "permissions.workflows", "Workflows", x, 412, span, 112, false))
+        items.push(region(box, "permissions.data", "Data", x, 524, span, 112, false))
+        items.push(region(box, "permissions.settings", "Settings", x, 636, span, 112, false))
+        items.push(region(box, "access", "Monitor", x, 748, span, 112, granted))
     else if t.category == "shortcuts" then
         result_controls(items, box, t, false, w, h)
         let reset = region(box, "reset", "Reset key", x, 865, 135, 86, false)
@@ -166,6 +169,11 @@ pub fn tool_controls(items: array<Control>, t: tool_state, palette: bool, w: i32
 end fn
 
 fn symbol(id: text) -> text
+    if id == "permissions.agents" then return "activity" end if
+    if id == "permissions.workflows" then return "wiring" end if
+    if id == "permissions.data" then return "shapes" end if
+    if id == "permissions.settings" then return "shortcuts" end if
+    if id == "category.access" then return "permissions" end if
     if id == "cleanup.preview" then return "find" end if
     if id == "cleanup.trash" then return "drawer" end if
     if id == "cleanup.apply" then return "trash" end if
@@ -191,7 +199,7 @@ fn symbol(id: text) -> text
     return id
 end fn
 
-fn sublabel(c: Control, canvas: Canvas, dark: bool, quiet: bool, granted: bool, cleanup: cleanup_panel) -> text
+fn sublabel(c: Control, canvas: Canvas, dark: bool, quiet: bool, cleanup: cleanup_panel) -> text
     if c.id == "cleanup.trash" then
         if cleanup.include_trash then return "On" end if
         return "Off"
@@ -212,10 +220,6 @@ fn sublabel(c: Control, canvas: Canvas, dark: bool, quiet: bool, granted: bool, 
     end if
     if c.id == "motion" then
         if quiet then return "On" end if
-        return "Off"
-    end if
-    if c.id == "access" then
-        if granted then return "This session" end if
         return "Off"
     end if
     return ""
@@ -319,8 +323,8 @@ fn refresh_text(millihz: i64) -> text
 end fn
 
 pub fn paint_tools(scene: Scene, words: vec<text>, v: Viewport, items: array<Control>, t: tool_state,
-        palette: bool, drawer: drawer_setting, dark: bool, quiet: bool, canvas: Canvas, granted: bool,
-        output_name: text, refresh: i64, cleanup: cleanup_panel) -> Scene
+        palette: bool, drawer: drawer_setting, dark: bool, quiet: bool, canvas: Canvas,
+        output_name: text, refresh: i64, cleanup: cleanup_panel, alternate: bool) -> Scene
     let box = tool_box(palette, v.width, v.height)
     let bounds = tool_bounds(t, palette, v.width, v.height)
     let px = type_scale(v.width, v.height)
@@ -335,7 +339,9 @@ pub fn paint_tools(scene: Scene, words: vec<text>, v: Viewport, items: array<Con
     out = line(out, depth_surface, role_line, box.x + 18, head, right - 18, head, false)
     if palette then x = box.x + box.w * 49 / 1000
     else
-        out = bar_caption(out, words, box.x + box.w * 42 / 1000, box.y + box.h / 15 - 19 * px / v.height, "Settings", text_reading, role_ink)
+        let mut title = "Settings"
+        if alternate then title = "Settings  /  2" end if
+        out = bar_caption(out, words, box.x + box.w * 42 / 1000, box.y + box.h / 15 - 19 * px / v.height, title, text_reading, role_ink)
         out = line(out, depth_surface, role_line, split, head + 19, split, box.y + box.h - 32, false)
         if t.category != "shortcuts" then
             out = bar_caption(out, words, x, box.y + box.h * 214 / 1000, category_name(t.category), text_reading, role_ink)
@@ -347,6 +353,10 @@ pub fn paint_tools(scene: Scene, words: vec<text>, v: Viewport, items: array<Con
             let mut location = "Slide from " + drawer.edge
             if drawer_in_unibar(drawer).unwrap() then location = "In the UNIBAR menu" end if
             out = bar_caption(out, words, x, box.y + box.h * 76 / 100, location, text_label, role_ink_dim)
+        else if t.category == "access" then
+            let mut note = "Current desk    /    Review Monitor for this session"
+            if v.width < 600 then note = "Desk details and session access" end if
+            out = bar_caption(out, words, x, box.y + box.h * 901 / 1000, note, text_ambient, role_ink_dim)
         else if t.category == "storage" then
             let space = (right - x) * v.width / px - 30
             let mut size = text_label
@@ -397,13 +407,30 @@ pub fn paint_tools(scene: Scene, words: vec<text>, v: Viewport, items: array<Con
         else if c.id == "reset" or c.id == "reset.all" then
             out = bar_caption(out, words, left, center - 8 * px / v.height, c.title, text_ambient, ink)
             continue
+        else if t.category == "access" then
+            # Share one hit rectangle between each label, status and chevron.
+            let mut size = text_label
+            let mut advance: i32 = 10
+            if v.width < 480 then
+                size = text_ambient
+                advance = 7
+            end if
+            let free = c.w * v.width / px - 76 - (c.title.len() as i32) * advance
+            let value = shorten(c.detail, free / 8)
+            out = line(out, depth_surface, role_line, c.x, c.y + c.h, c.x + c.w, c.y + c.h, false)
+            out = bar_glyph(out, symbol(c.id), left + 10000 / v.width, center, v.width, v.height, ink)
+            out = bar_caption(out, words, left + 30000 / v.width, center - 9 * px / v.height, c.title, size, ink)
+            out = bar_caption(out, words, c.x + c.w - ((value.len() as i32) * 8 + 28) * px / v.width,
+                center - 8 * px / v.height, value, text_ambient, ink)
+            out = bar_glyph(out, "next", c.x + c.w - 11000 / v.width, center, v.width, v.height, ink)
+            continue
         else if t.category == "drawer" then
             out = bar_caption(out, words, c.x + c.w / 2 - (c.title.len() as i32) * 7 * px / (2 * v.width),
                 center - 10 * px / v.height, c.title, text_label, ink)
             if c.selected then out = fill(out, depth_surface, role_accent, c.x + 7, c.y + c.h - 3, c.w - 14, 3) end if
             continue
         else
-            let value = sublabel(c, canvas, dark, quiet, granted, cleanup)
+            let value = sublabel(c, canvas, dark, quiet, cleanup)
             out = line(out, depth_surface, role_line, c.x, c.y + c.h, c.x + c.w, c.y + c.h, false)
             out = bar_caption(out, words, c.x + c.w - ((value.len() as i32) * 8 + 31) * px / v.width,
                 center - 10 * px / v.height, value, text_label, role_ink)

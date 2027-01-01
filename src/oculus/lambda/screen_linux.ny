@@ -81,6 +81,9 @@ fn read_input(handle: i64, event: screen_event, suspended: bool) -> text
         let button = dp_event_field(handle, "button")
         if button.is_error() then return button.unwrap_error() end if
         if button.unwrap() != ND_BUTTON_LEFT then return "" end if
+        let modifiers = dp_event_field(handle, "modifiers")
+        if modifiers.is_error() then return modifiers.unwrap_error() end if
+        event.mods = screen_mods(modifiers.unwrap())
         event.pointer = desk_press
         if event.kind == ND_POINTER_RELEASED then event.pointer = desk_release end if
     else
@@ -182,7 +185,10 @@ fn repeat_target(s: Uniscreen, e: screen_event) -> text
     let typing = e.key == 8 or (e.key >= 32 and e.key < 127)
     if not navigation and not typing then return "once" end if
     if current_book(s).ui.menu.visible then return "reactor" end if
-    if list_focus(s) or s.panel == "terminal" or s.panel == "rename" then return s.panel end if
+    if list_focus(s) or s.panel == "terminal" or s.panel == "rename" then
+        if s.alternate >= 0 then return s.panel + ".second" end if
+        return s.panel
+    end if
     if not navigation then return "once" end if
     if s.panel == "" then return "desktop" end if
     return s.panel
@@ -356,7 +362,7 @@ fn run_screen(session: i64, output: i64, once: bool, profile: Profile, link: Mon
                 v.pointer_x = event.x
                 v.pointer_y = event.y
                 screen.ms = now()
-                screen_pointer(screen, event.pointer, event.x, event.y)
+                screen_pointer_chord(screen, event.pointer, event.x, event.y, event.mods)
                 dirty = true
             else if event.key != 0 and fresh_key(held, event, screen) then
                 screen_chord(screen, event.key, event.mods)

@@ -30,6 +30,130 @@ pub fn exec_anomalous_oculus_card_height(box: i64) -> i64
     return (box >> 30) & 1023
 end fn
 
+# Header policy belongs to an instrument. A missing policy leaves a
+# familiar label. Session is self-contained and Keyboard owns a search.
+pub fn exec_anomalous_oculus_card_header(kind: i64) -> i64
+    if kind == 1 then return 0 end if
+    if kind == 3 then return 2 end if
+    return 1
+end fn
+
+# Each built-in instrument occurs at most once on a desk. Its option
+# follows that instance across moves, swaps, splits and saved layouts.
+# A new presenter starts with all eight instance options enabled.
+let* card_options: i64 = 255
+
+# A desk can own one Session dial. A source selection never grants access.
+let* meter_workspace: i64 = 0
+let* meter_input: i64 = 0
+
+pub fn exec_anomalous_oculus_card_meter(desk: i64) -> i64
+    if desk == 0 then return meter_workspace end if
+    if desk == 1 then return meter_input end if
+    return 0
+end fn
+
+pub fn exec_anomalous_oculus_card_meter_set(desk: i64, mode: i64)
+    if mode < 0 then return end if
+    if mode > 2 then return end if
+    if desk == 0 then meter_workspace = mode end if
+    if desk == 1 then meter_input = mode end if
+end fn
+
+pub fn exec_anomalous_oculus_card_meter_percent(word: i64) -> i64
+    if word < 65536 then return -1 end if
+    if word > 4294967295 then return -1 end if
+    let used = word & 65535
+    let capacity = word >> 16
+    if used > capacity then return -1 end if
+    return (used * 100 + capacity / 2) / capacity
+end fn
+
+# An instrument can opt into an inline face (1), a desktop inlay (2),
+# or neither (0). Unknown kinds must not gain an active control.
+pub fn exec_anomalous_oculus_card_settings_route(kind: i64) -> i64
+    if kind == 0 then return 1 end if
+    if kind == 1 then return 2 end if
+    if kind == 2 then return 1 end if
+    if kind == 3 then return 2 end if
+    return 0
+end fn
+
+pub fn exec_anomalous_oculus_card_settings_title(kind: i64) -> text
+    if kind == 0 then return "Map dots" end if
+    if kind == 1 then return "Tick marks" end if
+    if kind == 2 then return "Guide grid" end if
+    if kind == 3 then return "Modifiers" end if
+    return ""
+end fn
+
+fn exec_anomalous_oculus_card_settings_mask(desk: i64, kind: i64) -> i64
+    if desk < 0 then return 0 end if
+    if desk > 1 then return 0 end if
+    if exec_anomalous_oculus_card_settings_route(kind) == 0 then return 0 end if
+    let one: i64 = 1
+    return one << (desk * 4 + kind)
+end fn
+
+pub fn exec_anomalous_oculus_card_settings_enabled(desk: i64, kind: i64) -> i64
+    let mask = exec_anomalous_oculus_card_settings_mask(desk, kind)
+    if (card_options & mask) == 0 then return 0 end if
+    return 1
+end fn
+
+pub fn exec_anomalous_oculus_card_settings_toggle(desk: i64, kind: i64) -> i64
+    let mask = exec_anomalous_oculus_card_settings_mask(desk, kind)
+    if mask == 0 then return 0 end if
+    if (card_options & mask) == 0 then
+        card_options = card_options + mask
+        return 1
+    end if
+    card_options = card_options - mask
+    return 0
+end fn
+
+# The dial is inscribed in its current slot, including tweened rectangles.
+pub fn exec_anomalous_oculus_card_dial_radius(box: i64) -> i64
+    let mut side = exec_anomalous_oculus_card_width(box)
+    let h = exec_anomalous_oculus_card_height(box)
+    if h < side then side = h end if
+    if side <= 16 then return 0 end if
+    return side / 2 - 8
+end fn
+
+# A pixel belongs to the disc if its centre does. Doubling all coordinates
+# keeps the two halves exactly symmetric about the same integer centre.
+fn exec_anomalous_oculus_card_dial_inside(radius: i64, dx: i64, dy: i64) -> i64
+    let x = 2 * dx + 1
+    let y = 2 * dy + 1
+    if x * x + y * y <= 4 * radius * radius then return 1 end if
+    return 0
+end fn
+
+# Walk the lower quadrant from the outside in. Its half-width can only
+# grow, so the entire fill needs at most two radius-length walks.
+pub fn exec_anomalous_oculus_card_dial_span(radius: i64, row: i64, previous: i64) -> i64
+    let mut edge = previous
+    while exec_anomalous_oculus_card_dial_inside(radius, edge, row) == 1 do
+        edge = edge + 1
+    end while
+    return edge
+end fn
+
+# Keep the whole grab area inside the disc. The southeast corner is
+# at the inscribed square, using a downward approximation of sqrt(1/2).
+pub fn exec_anomalous_oculus_card_grip_box(kind: i64, box: i64) -> i64
+    let mut w = exec_anomalous_oculus_card_width(box)
+    let mut h = exec_anomalous_oculus_card_height(box)
+    if kind == 1 then
+        let diagonal = exec_anomalous_oculus_card_dial_radius(box) * 707 / 1000
+        w = w / 2 + diagonal
+        h = h / 2 + diagonal
+    end if
+    return exec_anomalous_oculus_card_bounds(
+        exec_anomalous_oculus_card_x(box) + w - card_grip, exec_anomalous_oculus_card_y(box) + h - card_grip, card_grip, card_grip)
+end fn
+
 # Instruments opt in here. Keep the two opposite cuts inside the header
 # and footer margins. Unknown instruments retain their whole rectangle.
 pub fn exec_anomalous_oculus_card_frame_cut(kind: i64) -> i64
@@ -51,6 +175,12 @@ pub fn exec_anomalous_oculus_card_contains(kind: i64, box: i64, px: i64, py: i64
     if row >= h then return 0 end if
     let cut = exec_anomalous_oculus_card_frame_cut(kind)
     let column = px - exec_anomalous_oculus_card_x(box)
+    if kind == 1 then
+        let w = exec_anomalous_oculus_card_width(box)
+        if column < 0 then return 0 end if
+        if column >= w then return 0 end if
+        return exec_anomalous_oculus_card_dial_inside(exec_anomalous_oculus_card_dial_radius(box), column - w / 2, row - h / 2)
+    end if
     if column < exec_anomalous_oculus_card_frame_inset(cut, h - 1 - row) then return 0 end if
     if column >= exec_anomalous_oculus_card_width(box) - exec_anomalous_oculus_card_frame_inset(cut, row) then return 0 end if
     return 1
