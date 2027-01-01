@@ -53,6 +53,33 @@ pub fn exec_anomalous_oculus_canvas_source_index(action: i64) -> i64
     return 0
 end fn
 
+# UCAP v1 uses stable source ordinals, never action IDs. A zero result
+# means there is no supported profile. Bits 15 and 14 hold theme and motion.
+pub fn exec_anomalous_oculus_canvas_profile(source: i64, palette: i64, phase: i64, light: i64, live: i64) -> i64
+    let row = exec_anomalous_oculus_canvas_source_index(source)
+    if row == 0 then return 0 end if
+    if palette < 0 then return 0 end if
+    if palette > 2 then return 0 end if
+    if phase < 0 then return 0 end if
+    if phase > 511 then return 0 end if
+    if light < 0 then return 0 end if
+    if light > 1 then return 0 end if
+    if live < 0 then return 0 end if
+    if live > 1 then return 0 end if
+    return 0x43410000 + light * 32768 + live * 16384 + (row - 1) * 4096 + palette * 1024 + phase * 2
+end fn
+
+pub fn exec_anomalous_oculus_canvas_profile_source(word: i64) -> i64
+    if word / 65536 != 0x4341 then return 0 end if
+    if word % 2 != 0 then return 0 end if
+    if word / 1024 % 4 == 3 then return 0 end if
+    let source = word / 4096 % 4
+    if source == 0 then return action_source_plain end if
+    if source == 1 then return action_source_field end if
+    if source == 2 then return canvas_ember_tide end if
+    return 0
+end fn
+
 pub fn exec_anomalous_oculus_canvas_motion_enabled() -> i64
     return canvas_live
 end fn

@@ -265,7 +265,26 @@ fn exec_anomalous_oculus_palette_test_unbound() -> i64
     return 0
 end fn
 
+fn exec_anomalous_oculus_palette_test_profile() -> i64
+    if exec_anomalous_oculus_canvas_profile(action_source_plain, 0, 0, 0, 0) != 0x43410000 then return 173 end if
+    if exec_anomalous_oculus_canvas_profile(action_source_field, 0, 0, 0, 0) != 0x43411000 then return 174 end if
+    if exec_anomalous_oculus_canvas_profile(canvas_ember_tide, 2, 511, 1, 1) != 0x4341ebfe then return 175 end if
+    if exec_anomalous_oculus_canvas_profile(action_home, 0, 0, 0, 0) != 0 then return 176 end if
+    if exec_anomalous_oculus_canvas_profile(canvas_ember_tide, 3, 0, 0, 0) != 0 then return 177 end if
+    if exec_anomalous_oculus_canvas_profile(canvas_ember_tide, 0, 512, 0, 0) != 0 then return 178 end if
+    if exec_anomalous_oculus_canvas_profile_source(0x43420000) != 0 then return 179 end if
+    if exec_anomalous_oculus_canvas_profile_source(0x43410001) != 0 then return 180 end if
+    if exec_anomalous_oculus_canvas_profile_source(0x43410c00) != 0 then return 181 end if
+    if exec_anomalous_oculus_canvas_profile_source(0x43413000) != 0 then return 182 end if
+    if exec_anomalous_oculus_canvas_profile_source(0x4341ebfe) != canvas_ember_tide then return 183 end if
+    if exec_anomalous_oculus_canvas_profile_source(0x43411000) != action_source_field then return 184 end if
+    if exec_anomalous_oculus_canvas_profile_source(0x43410000) != action_source_plain then return 185 end if
+    return 0
+end fn
+
 fn main() -> i64
+    let profile = exec_anomalous_oculus_palette_test_profile()
+    if profile != 0 then return profile end if
     let edit = exec_anomalous_oculus_palette_test_edit()
     if edit != 0 then return edit end if
     let rank = exec_anomalous_oculus_palette_test_rank()

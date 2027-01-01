@@ -21,6 +21,9 @@ end fn
 fn exec_anomalous_vessel_workspace_present() -> i64
 end fn
 @interop("host")
+fn exec_anomalous_vessel_workspace_canvas_profile(profile: i64) -> i64
+end fn
+@interop("host")
 fn exec_anomalous_vessel_workspace_display_word(index: i64) -> i64
 end fn
 @interop("host")
@@ -459,11 +462,18 @@ fn exec_anomalous_oculus_command_invoke(action: i64)
         if desk != 0 then exec_anomalous_oculus_desk_switch() end if
     else if action == input_tab then
         if desk != 1 then exec_anomalous_oculus_desk_switch() end if
-    else if action == action_theme then exec_anomalous_oculus_theme_switch()
-    else if exec_anomalous_oculus_canvas_source_index(action) != 0 then canvas_source = action
+    else if action == action_theme then
+        exec_anomalous_oculus_theme_switch()
+        exec_anomalous_oculus_canvas_profile_stage()
+    else if exec_anomalous_oculus_canvas_source_index(action) != 0 then
+        if canvas_source != action then
+            canvas_source = action
+            exec_anomalous_oculus_canvas_profile_stage()
+        end if
     else if action == canvas_motion then
         exec_anomalous_oculus_canvas_motion_toggle()
         ripple_age = 0
+        exec_anomalous_oculus_canvas_profile_stage()
     else if action == card_motion then exec_anomalous_oculus_card_motion_toggle()
     else if action == reset_bindings then
         exec_anomalous_oculus_inlay_open(action_category_shortcuts)
@@ -614,6 +624,26 @@ fn exec_anomalous_oculus_tide_open()
     exec_anomalous_oculus_inlay_open(canvas_tune)
 end fn
 
+# Capture user intent only. Animation ticks and Tune drafts never stage a
+# profile. The vessel associates this snapshot with the next presentation.
+fn exec_anomalous_oculus_canvas_profile_stage()
+    let profile = exec_anomalous_oculus_canvas_profile(canvas_source, tide_palette, canvas_phase,
+        exec_anomalous_oculus_theme_light(), exec_anomalous_oculus_canvas_motion_enabled())
+    let staged = exec_anomalous_vessel_workspace_canvas_profile(profile)
+end fn
+
+fn exec_anomalous_oculus_canvas_profile_restore()
+    canvas_source = action_source_field
+    let word = exec_anomalous_vessel_workspace_display_word(11)
+    let source = exec_anomalous_oculus_canvas_profile_source(word)
+    if source == 0 then return end if
+    canvas_source = source
+    tide_palette = word / 1024 % 4
+    canvas_phase = word / 2 % 512
+    if word / 32768 % 2 != exec_anomalous_oculus_theme_light() then exec_anomalous_oculus_theme_switch() end if
+    if word / 16384 % 2 != exec_anomalous_oculus_canvas_motion_enabled() then exec_anomalous_oculus_canvas_motion_toggle() end if
+end fn
+
 fn exec_anomalous_oculus_tide_control(action: i64)
     if action == tide_cancel then
         exec_anomalous_oculus_inlay_open(tide_return)
@@ -625,6 +655,7 @@ fn exec_anomalous_oculus_tide_control(action: i64)
         if tide_live != exec_anomalous_oculus_canvas_motion_enabled() then
             exec_anomalous_oculus_canvas_motion_toggle()
         end if
+        exec_anomalous_oculus_canvas_profile_stage()
         exec_anomalous_oculus_inlay_open(0)
     else if action == tide_play then tide_live = 1 - tide_live
     else if action == tide_track then
@@ -2717,7 +2748,7 @@ fn exec_anomalous_oculus_input_wait() -> i64
 end fn
 
 fn main() -> i64
-    canvas_source = action_source_field
+    exec_anomalous_oculus_canvas_profile_restore()
     left_bounds = exec_anomalous_oculus_card_bounds(62, 195, 430, 398)
     right_bounds = exec_anomalous_oculus_card_bounds(532, 195, 430, 398)
     # Input starts with Pointer and Keyboard in the same free rectangles.
