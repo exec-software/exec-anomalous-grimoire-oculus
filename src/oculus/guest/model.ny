@@ -484,31 +484,41 @@ fn exec_anomalous_oculus_palette_contains(field: text, start: i64, stop: i64) ->
     return 0
 end fn
 
-# Four named session views. Each pairs the original two desk words with
+# Each project root and its two children pair the original desk words with
 # two ten-character name banks. The freestanding presenter allocates no
 # collections. Keep all slot selection here, independent of row order.
 let* view_a: i64 = 0
 let* view_b: i64 = 0
 let* view_c: i64 = 0
 let* view_d: i64 = 0
+let* view_e: i64 = 0
+let* view_f: i64 = 0
 let* peer_a: i64 = 0
 let* peer_b: i64 = 0
 let* peer_c: i64 = 0
 let* peer_d: i64 = 0
+let* peer_e: i64 = 0
+let* peer_f: i64 = 0
 let* name_a: i64 = 0
 let* name_b: i64 = 0
 let* name_c: i64 = 0
 let* name_d: i64 = 0
+let* name_e: i64 = 0
+let* name_f: i64 = 0
 let* tail_a: i64 = 0
 let* tail_b: i64 = 0
 let* tail_c: i64 = 0
 let* tail_d: i64 = 0
+let* tail_e: i64 = 0
+let* tail_f: i64 = 0
 
 pub fn exec_anomalous_oculus_reactor_view(slot: i64) -> i64
     if slot == 0 then return view_a end if
     if slot == 1 then return view_b end if
     if slot == 2 then return view_c end if
     if slot == 3 then return view_d end if
+    if slot == 4 then return view_e end if
+    if slot == 5 then return view_f end if
     return 0
 end fn
 
@@ -517,6 +527,8 @@ pub fn exec_anomalous_oculus_reactor_peer(slot: i64) -> i64
     if slot == 1 then return peer_b end if
     if slot == 2 then return peer_c end if
     if slot == 3 then return peer_d end if
+    if slot == 4 then return peer_e end if
+    if slot == 5 then return peer_f end if
     return 0
 end fn
 
@@ -526,11 +538,15 @@ fn exec_anomalous_oculus_reactor_name(slot: i64, bank: i64) -> i64
         if slot == 1 then return name_b end if
         if slot == 2 then return name_c end if
         if slot == 3 then return name_d end if
+        if slot == 4 then return name_e end if
+        if slot == 5 then return name_f end if
     else
         if slot == 0 then return tail_a end if
         if slot == 1 then return tail_b end if
         if slot == 2 then return tail_c end if
         if slot == 3 then return tail_d end if
+        if slot == 4 then return tail_e end if
+        if slot == 5 then return tail_f end if
     end if
     return 0
 end fn
@@ -549,38 +565,77 @@ pub fn exec_anomalous_oculus_reactor_rename(slot: i64)
 end fn
 
 # Never overwrite another slot because the new name happened to match.
-pub fn exec_anomalous_oculus_reactor_store(slot: i64, view: i64, peer: i64) -> i64
+pub fn exec_anomalous_oculus_reactor_name_ready(slot: i64) -> i64
     if slot < 0 then return 0 end if
-    if slot > 3 then return 0 end if
+    if slot > 5 then return 0 end if
     if length > 20 then return 0 end if
     if exec_anomalous_oculus_palette_query_token(length - 1) == 27 then exec_anomalous_oculus_reactor_edit(8) end if
     if length == 0 then return 0 end if
+    if slot >= 4 then return 1 end if
     let other = slot + 1 - (slot % 2) * 2
     if exec_anomalous_oculus_reactor_name(other, 0) == query then
         if exec_anomalous_oculus_reactor_name(other, 1) == query_tail then return 0 end if
     end if
+    return 1
+end fn
+
+pub fn exec_anomalous_oculus_reactor_query(bank: i64) -> i64
+    if bank == 0 then return query end if
+    return query_tail
+end fn
+
+# The host validates the whole launch record. Interactive edits come here
+# only after checking the name and staging one exact four-word proposal.
+pub fn exec_anomalous_oculus_reactor_install(slot: i64, view: i64, peer: i64, first: i64, last: i64)
     if slot == 0 then
         view_a = view
         peer_a = peer
-        name_a = query
-        tail_a = query_tail
+        name_a = first
+        tail_a = last
     else if slot == 1 then
         view_b = view
         peer_b = peer
-        name_b = query
-        tail_b = query_tail
+        name_b = first
+        tail_b = last
     else if slot == 2 then
         view_c = view
         peer_c = peer
-        name_c = query
-        tail_c = query_tail
-    else
+        name_c = first
+        tail_c = last
+    else if slot == 3 then
         view_d = view
         peer_d = peer
-        name_d = query
-        tail_d = query_tail
+        name_d = first
+        tail_d = last
+    else if slot == 4 then
+        view_e = view
+        peer_e = peer
+        name_e = first
+        tail_e = last
+    else if slot == 5 then
+        view_f = view
+        peer_f = peer
+        name_f = first
+        tail_f = last
     end if
-    return 1
+end fn
+
+# Keep child rows packed. Removing a root leaves the two views with their
+# application so they can be used again in a different project.
+pub fn exec_anomalous_oculus_reactor_remove(slot: i64)
+    let mut cleared = slot
+    if slot == 0 then cleared = 1
+    else if slot == 2 then cleared = 3 end if
+    if cleared != slot then
+        exec_anomalous_oculus_reactor_install(slot, exec_anomalous_oculus_reactor_view(cleared), exec_anomalous_oculus_reactor_peer(cleared),
+            exec_anomalous_oculus_reactor_name(cleared, 0), exec_anomalous_oculus_reactor_name(cleared, 1))
+    end if
+    exec_anomalous_oculus_reactor_install(cleared, 0, 0, 0, 0)
+end fn
+
+pub fn exec_anomalous_oculus_workbench_owner(slot: i64) -> i64
+    if slot >= 4 then return slot - 4 end if
+    return slot / 2
 end fn
 
 fn exec_anomalous_oculus_reactor_letter(slot: i64, pos: i64) -> i64
@@ -631,7 +686,11 @@ pub fn exec_anomalous_oculus_reactor_matches(app: text, title: text, section: te
         if exec_anomalous_oculus_palette_contains(app, start, stop) == 0 then
             if exec_anomalous_oculus_palette_contains(title, start, stop) == 0 then
                 if exec_anomalous_oculus_palette_contains(section, start, stop) == 0 then
-                    if exec_anomalous_oculus_reactor_contains(slot, start, stop) == 0 then return 0 end if
+                    if exec_anomalous_oculus_reactor_contains(slot, start, stop) == 0 then
+                        if slot < 0 then return 0 end if
+                        if slot >= 4 then return 0 end if
+                        if exec_anomalous_oculus_reactor_contains(4 + slot / 2, start, stop) == 0 then return 0 end if
+                    end if
                 end if
             end if
         end if
