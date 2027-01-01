@@ -37,9 +37,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          version="$(cat version)"
-          [[ "$version" =~ ^v[1-9][0-9]*(-rc\.[1-9][0-9]*)?$ ]]
+          version="$(cat VERSION)"
+          [[ "$version" =~ ^v[1-9][0-9]*$ ]]
           grep -Fx '  name is "anomalous-grimoire-oculus"' djinn.anomalous-grimoire-oculus.nildata
+          grep -Fx '    versionFile is "VERSION"' djinn.anomalous-grimoire-oculus.nildata
           grep -Fx "  version is \"$version\"" djinn.anomalous-grimoire-oculus.nildata
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "$version"; fi
           scanner="$RUNNER_TEMP/source-scanner"
