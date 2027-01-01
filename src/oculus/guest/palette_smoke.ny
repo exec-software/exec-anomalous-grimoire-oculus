@@ -309,12 +309,18 @@ fn exec_anomalous_oculus_reactor_test_type(value: text)
     end while
 end fn
 
+fn exec_anomalous_oculus_reactor_store(slot: i64, view: i64, peer: i64) -> i64
+    if exec_anomalous_oculus_reactor_name_ready(slot) == 0 then return 0 end if
+    exec_anomalous_oculus_reactor_install(slot, view, peer, exec_anomalous_oculus_reactor_query(0), exec_anomalous_oculus_reactor_query(1))
+    return 1
+end fn
+
 fn exec_anomalous_oculus_reactor_test_views() -> i64
     exec_anomalous_oculus_reactor_test_type("    ")
     if exec_anomalous_oculus_reactor_store(0, 1, 2) != 0 then return 193 end if
     exec_anomalous_oculus_reactor_test_type("  abcdefghi90123456789z")
     if exec_anomalous_oculus_palette_query_size() != 20 then return 194 end if
-    if exec_anomalous_oculus_reactor_store(-1, 11, 12) != 0 or exec_anomalous_oculus_reactor_store(4, 11, 12) != 0 then return 195 end if
+    if exec_anomalous_oculus_reactor_store(-1, 11, 12) != 0 or exec_anomalous_oculus_reactor_store(6, 11, 12) != 0 then return 195 end if
     if exec_anomalous_oculus_reactor_store(0, 11, 12) != 1 then return 196 end if
     if exec_anomalous_oculus_reactor_char(0, 9) != 57 or exec_anomalous_oculus_reactor_char(0, 10) != 48 then return 197 end if
     if exec_anomalous_oculus_reactor_char(0, 19) != 57 or exec_anomalous_oculus_reactor_char(0, 20) != 0 then return 198 end if
@@ -338,6 +344,20 @@ fn exec_anomalous_oculus_reactor_test_views() -> i64
     if exec_anomalous_oculus_reactor_view(2) != 41 or exec_anomalous_oculus_reactor_peer(2) != 42 then return 209 end if
     exec_anomalous_oculus_reactor_rename(3)
     if exec_anomalous_oculus_palette_query_size() != 5 then return 210 end if
+    exec_anomalous_oculus_reactor_test_type("Antimatter")
+    if exec_anomalous_oculus_reactor_store(4, 101, 102) != 1 or exec_anomalous_oculus_reactor_store(5, 201, 202) != 1 then return 211 end if
+    exec_anomalous_oculus_reactor_test_type("antimatter bay 2")
+    if exec_anomalous_oculus_reactor_matches("Input", "", "custom", 3) != 1 then return 212 end if
+    if exec_anomalous_oculus_reactor_matches("Input", "", "custom", 5) != 0 then return 213 end if
+    exec_anomalous_oculus_reactor_remove(2)
+    if exec_anomalous_oculus_reactor_view(2) != 51 or exec_anomalous_oculus_reactor_peer(2) != 52 then return 214 end if
+    if exec_anomalous_oculus_reactor_view(3) != 0 or exec_anomalous_oculus_reactor_char(3, 0) != 0 then return 215 end if
+    if exec_anomalous_oculus_reactor_matches("Input", "", "custom", 2) != 1 then return 216 end if
+    exec_anomalous_oculus_reactor_remove(5)
+    if exec_anomalous_oculus_reactor_view(5) != 0 or exec_anomalous_oculus_reactor_view(2) != 51 then return 217 end if
+    if exec_anomalous_oculus_reactor_view(4) != 101 or exec_anomalous_oculus_reactor_peer(4) != 102 then return 218 end if
+    if exec_anomalous_oculus_reactor_matches("Input", "", "custom", 2) != 0 then return 219 end if
+    if exec_anomalous_oculus_workbench_owner(4) != 0 or exec_anomalous_oculus_workbench_owner(3) != 1 then return 220 end if
     exec_anomalous_oculus_palette_query_clear()
     return 0
 end fn

@@ -65,6 +65,8 @@ Desks, the command palette, Reactor and Settings are on the right.
 | Divider | Drag the gap between two panes. Use **Shift+Left/Right** for side-by-side panes or **Shift+Up/Down** for a stack. |
 | Ctrl+K or Ctrl+Shift+P | Search commands, preferences and bindings. Use Up, Down and Enter or click a result. |
 | Atoma, in the command palette | See the default agent and its connection status. The native guest opens this view offline. |
+| Ctrl+Enter from the desk | Name or update the current project workbench. |
+| Ctrl+0 / Ctrl+1 / Ctrl+2 | Recall the project or one of its two children. Assigned global shortcuts take priority. |
 | R | Browse Reactor. Type to find applications, views, atoms, desks and surfaces. |
 | A or I | Inspect the current shapes, event count, pointer and last make code. |
 | S | Open Appearance, Keyboard shortcuts, Display or Drawer settings. |
@@ -73,6 +75,15 @@ Desks, the command palette, Reactor and Settings are on the right.
 | M | Toggle canvas motion. Click the empty canvas for a ripple while motion is running. |
 | Escape | Cancel shortcut capture, dismiss an inlay or leave a stage. |
 | Q from the desk | Return to the bootstrap shell. Type `desktop` and press Enter to reopen Workspace. |
+
+The [workbench strip](docs/adr/0014-navigate-project-workbenches.md)
+sits below the UNIBAR. Choose **New workbench** to name the current
+arrangement, then rearrange the cards and use **+** to save a child.
+For example, name the project Antimatter and its views Coding and Art.
+Click the project to return to its own arrangement. The active instrument
+in the UNIBAR follows the selected view. The pencil updates the project
+from the current desk. In Reactor, use **Ctrl+Enter** on an application
+to name or update its project.
 
 [Reactor](docs/adr/0012-navigate-the-guest-reactor-tree.md) opens with
 both applications folded. Click anywhere on **Workspace** or **Input**
@@ -91,7 +102,11 @@ drag or name edit, clears search or closes the inlay.
   composition, then press **Enter**. Try `bay 2`, then search for
   `workspace bay`. Select a view to recall it. The pencil or **Ctrl+Enter**
   opens a replacement form with the old name and the current layout.
-  Each app holds two names for the session. Applied desks persist separately.
+  Each application holds two children. Search by project and child name
+  together. **Delete**, then **Y** in the editor removes a saved layout.
+  **Escape** cancels. Removing a project keeps its children. Use the queue
+  launcher's `--views-profile` to retain the collection on clean exit.
+  The live desks persist separately.
 - Use **Desks** to switch tabs and see which cards each one contains.
   **Surfaces** opens Wiring, Activity or Canvas. Type `desk input`,
   `input pointer` or `wiring` to go directly to a matching row.
