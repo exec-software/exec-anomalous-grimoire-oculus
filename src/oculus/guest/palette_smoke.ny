@@ -116,15 +116,16 @@ fn exec_anomalous_oculus_palette_test_settings() -> i64
     if exec_anomalous_oculus_palette_settings_action(reset_bindings) != 1 then return 39 end if
     if exec_anomalous_oculus_palette_settings_action(card_motion) != 1 then return 41 end if
     if exec_anomalous_oculus_palette_settings_action(canvas_ember_tide) != 1 then return 88 end if
-    # Only these twelve entries belong in Settings. Check the remaining
+    if exec_anomalous_oculus_palette_settings_action(canvas_tune) != 1 then return 150 end if
+    # Only these thirteen entries belong in Settings. Check the remaining
     # catalogue, private drawer controls and binding rows for leaks.
     let mut count: i64 = 0
     let mut action: i64 = 0
-    while action < bind_start + binding_count do
+    while action <= canvas_tune do
         count = count + exec_anomalous_oculus_palette_settings_action(action)
         action = action + 1
     end while
-    if count != 12 then return 40 end if
+    if count != 13 then return 40 end if
     return 0
 end fn
 
@@ -143,6 +144,43 @@ fn exec_anomalous_oculus_palette_test_sources() -> i64
     if exec_anomalous_oculus_command_matches(canvas_ember_tide) != 1 then return 97 end if
     exec_anomalous_oculus_palette_test_type("unbound")
     if exec_anomalous_oculus_command_matches(canvas_ember_tide) != 0 then return 98 end if
+    return 0
+end fn
+
+fn exec_anomalous_oculus_palette_test_tide() -> i64
+    # Tuning opens a preview. It occupies neither a binding nor a source row.
+    if canvas_tune != bind_start + binding_count then return 151 end if
+    if exec_anomalous_oculus_shortcut_index(canvas_tune) != -1 then return 152 end if
+    if exec_anomalous_oculus_canvas_source_index(canvas_tune) != 0 then return 153 end if
+    exec_anomalous_oculus_palette_test_type("Tune Ember tide")
+    if exec_anomalous_oculus_command_rank(canvas_tune) != 1 then return 154 end if
+    exec_anomalous_oculus_palette_test_type("Ember tide")
+    if exec_anomalous_oculus_command_rank(canvas_ember_tide) != 1 then return 155 end if
+    if exec_anomalous_oculus_command_rank(canvas_tune) != 3 then return 156 end if
+    exec_anomalous_oculus_palette_test_type("palette copper lagoon")
+    if exec_anomalous_oculus_command_matches(canvas_tune) != 1 then return 157 end if
+    exec_anomalous_oculus_palette_test_type("iris color settings")
+    if exec_anomalous_oculus_command_matches(canvas_tune) != 1 then return 158 end if
+    exec_anomalous_oculus_palette_test_type("shader")
+    if exec_anomalous_oculus_command_matches(canvas_tune) != 0 then return 159 end if
+    exec_anomalous_oculus_palette_test_type("motion")
+    if exec_anomalous_oculus_command_matches(canvas_tune) != 0 then return 160 end if
+    if exec_anomalous_oculus_tide_name(0) != "Copper" then return 161 end if
+    if exec_anomalous_oculus_tide_name(1) != "Lagoon" then return 162 end if
+    if exec_anomalous_oculus_tide_name(2) != "Iris" then return 163 end if
+    if exec_anomalous_oculus_tide_name(-1) != "Copper" then return 164 end if
+    if exec_anomalous_oculus_tide_name(3) != "Copper" then return 165 end if
+    if exec_anomalous_oculus_tide_seek(-1) != 0 then return 166 end if
+    if exec_anomalous_oculus_tide_seek(512) != 511 then return 167 end if
+    let mut phase: i64 = 0
+    while phase < 512 do
+        if exec_anomalous_oculus_tide_seek(phase) != phase then return 168 end if
+        if exec_anomalous_oculus_tide_step(phase, 1) != (phase + 1) % 512 then return 169 end if
+        if exec_anomalous_oculus_tide_step(phase, -1) != (phase + 511) % 512 then return 170 end if
+        phase = phase + 1
+    end while
+    if exec_anomalous_oculus_tide_step(510, 528) != 14 then return 171 end if
+    if exec_anomalous_oculus_tide_step(2, -528) != 498 then return 172 end if
     return 0
 end fn
 
@@ -236,6 +274,8 @@ fn main() -> i64
     if settings != 0 then return settings end if
     let sources = exec_anomalous_oculus_palette_test_sources()
     if sources != 0 then return sources end if
+    let tide = exec_anomalous_oculus_palette_test_tide()
+    if tide != 0 then return tide end if
     let motion = exec_anomalous_oculus_palette_test_card_motion()
     if motion != 0 then return motion end if
     let bindings = exec_anomalous_oculus_palette_test_bindings()

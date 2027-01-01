@@ -156,11 +156,20 @@ Canvas shows the active source with an outlined swatch. Plain uses the
 theme colour. Particle field starts selected and responds to the pointer.
 For [Ember tide](docs/adr/0007-select-a-built-in-canvas-shader.md),
 press **Down** three times, **Enter** and **Escape**. You can also press
-**Ctrl+K**, type `shader` and press **Enter**. Try **T** for the other palette.
+**Ctrl+K**, type `shader` and press **Enter**. Try **T** for the other theme.
+
+Choose [Tune Ember tide](docs/adr/0008-preview-ember-tide-before-applying-it.md)
+or press **Ctrl+K**, type `tune` and press **Enter** to preview the whole canvas.
+Use **Up** and **Down** to switch between Copper, Lagoon and Iris. Drag
+the timeline or press **Left** and **Right** to pause on a frame. Hold
+**Shift** for 16-frame steps. **Home** and **End** reach the endpoints.
+**Space** plays or pauses. **Enter** applies the preview to both desks.
+**Escape** discards it and returns to the page you opened it from.
 
 Canvas motion starts paused. Press **M** to animate Particle field or
 Ember tide. Both desks share the backdrop and motion setting for the
-session. An open inlay, Wiring or a held pointer pauses the animation.
+session. Settings, Wiring or a held pointer pauses desktop motion.
+The full-canvas preview has its own playback state.
 Plain keeps the setting for the next animated source. Card motion is
 independent.
 

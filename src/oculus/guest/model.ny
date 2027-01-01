@@ -32,6 +32,7 @@ pub const card_motion: i64 = 48
 pub const canvas_ember_tide: i64 = 49
 pub const bind_start: i64 = 50
 pub const binding_count: i64 = 13
+pub const canvas_tune: i64 = 63
 
 let* canvas_live: i64 = 0
 let* cards_animate: i64 = 1
@@ -60,6 +61,23 @@ pub fn exec_anomalous_oculus_canvas_motion_toggle()
     canvas_live = 1 - canvas_live
 end fn
 
+pub fn exec_anomalous_oculus_tide_name(palette: i64) -> text
+    if palette == 1 then return "Lagoon" end if
+    if palette == 2 then return "Iris" end if
+    return "Copper"
+end fn
+
+# A drag stops at either end of the track. Playback and key steps wrap.
+pub fn exec_anomalous_oculus_tide_seek(x: i64) -> i64
+    if x < 0 then return 0 end if
+    if x > 511 then return 511 end if
+    return x
+end fn
+
+pub fn exec_anomalous_oculus_tide_step(phase: i64, delta: i64) -> i64
+    return ((phase & 511) + (delta & 511)) & 511
+end fn
+
 pub fn exec_anomalous_oculus_command_title(action: i64) -> text
     if action == atoma_status then return exec_anomalous_vessels_atoma_name() end if
     if action == explore_unibar then return "Explore UNIBAR" end if
@@ -73,6 +91,7 @@ pub fn exec_anomalous_oculus_command_title(action: i64) -> text
     if action == drawer_settings then return "Drawer settings" end if
     if action == card_motion then return "Card motion" end if
     if action == canvas_ember_tide then return "Ember tide" end if
+    if action == canvas_tune then return "Tune Ember tide" end if
     if action == canvas_motion then
         if canvas_live == 1 then return "Pause canvas motion" end if
         return "Enable canvas motion"
@@ -355,6 +374,7 @@ pub fn exec_anomalous_oculus_palette_settings_action(action: i64) -> i64
     end if
     if action == action_canvas then return 1 end if
     if exec_anomalous_oculus_canvas_source_index(action) != 0 then return 1 end if
+    if action == canvas_tune then return 1 end if
     if action == canvas_motion then return 1 end if
     if action == card_motion then return 1 end if
     if action == drawer_settings then return 1 end if
@@ -372,6 +392,7 @@ fn exec_anomalous_oculus_palette_keywords(action: i64) -> text
     if action == action_source_plain then return "solid canvas" end if
     if action == action_source_field then return "animated canvas background mesh" end if
     if action == canvas_ember_tide then return "shader animated canvas background waves wallpaper" end if
+    if action == canvas_tune then return "palette copper lagoon iris colors preview frame phase scrubber" end if
     if action == canvas_motion then return "animation particles drift ripple effects" end if
     if action == card_motion then return "animate animation transitions layout reduced motion" end if
     if action == drawer_settings then return "edge position anchor slide panel" end if
@@ -515,6 +536,7 @@ pub fn exec_anomalous_oculus_command_detail(action: i64) -> text
     if action == action_source_plain then return "Use the Lambda field with a soft vignette." end if
     if action == action_source_field then return "Draw a field that responds to the pointer." end if
     if action == canvas_ember_tide then return "Draw waves of light with a built-in shader." end if
+    if action == canvas_tune then return "Preview colors and choose a frame." end if
     if action == card_motion then
         if cards_animate == 1 then return "Turn off transitions between card layouts." end if
         return "Turn on transitions between card layouts."
