@@ -65,7 +65,7 @@ Desks, the command palette, Reactor and Settings are on the right.
 | Divider | Drag the gap between two panes. Use **Shift+Left/Right** for side-by-side panes or **Shift+Up/Down** for a stack. |
 | Ctrl+K or Ctrl+Shift+P | Search commands, preferences and bindings. Use Up, Down and Enter or click a result. |
 | Atoma, in the command palette | See the default agent and its connection status. The native guest opens this view offline. |
-| R | Open Reactor and place a built-in instrument in the selected region. Selecting its neighbor swaps them. |
+| R | Open the Reactor toolbox. Type to search apps, layouts and tools. |
 | A or I | Inspect the current shapes, event count, pointer and last make code. |
 | S | Open Appearance, Keyboard shortcuts, Display or Drawer settings. |
 | D | Open or close the drawer. Select a tool with the pointer or Up, Down and Enter. |
@@ -73,6 +73,23 @@ Desks, the command palette, Reactor and Settings are on the right.
 | M | Toggle canvas motion. Click the empty canvas for a ripple while motion is running. |
 | Escape | Cancel shortcut capture, dismiss an inlay or leave a stage. |
 | Q from the desk | Return to the bootstrap shell. Type `desktop` and press Enter to reopen Workspace. |
+
+In [Reactor](docs/adr/0011-browse-guest-applications-in-reactor.md), click
+a chevron or use **Right** to expand Workspace or Input. **Left** folds
+the group. Choose a row with **Up**, **Down** or **Tab** and press
+**Enter**. Try typing `input pointer` to find just that tool. **Esc**
+clears a search, cancels a drag or closes the toolbox.
+
+- Click the app name or **Default** to restore its two free cards on the
+  active desk. Drag the name onto the free desk to preview both cards.
+  The other shipped layout splits the pair across or down.
+- Drag a tool onto a card, or click the tool to replace the indicated
+  target. Click the target to switch cards. Placing the neighbour swaps
+  the two instruments. **Ctrl+Z** undoes the complete placement.
+- **Save current layout** remembers the active composition under the
+  expanded app, including tools mixed from both groups. **Recall layout**
+  brings it back. **Replace** updates that app's one session slot.
+  The slot clears on relaunch. The active desks persist separately.
 
 Try dragging the two diagonal lines on **Geometry**. Its map and readings
 follow the proposed rectangle. Press **Escape** before release to cancel,

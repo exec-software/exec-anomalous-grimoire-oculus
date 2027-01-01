@@ -135,6 +135,14 @@ fn exec_anomalous_oculus_card_test_profile() -> i64
 end fn
 
 fn main() -> i64
+    if exec_anomalous_oculus_reactor_bounds(0, 512, 394) != exec_anomalous_oculus_card_bounds(62, 195, 430, 398) then return 65 end if
+    if exec_anomalous_oculus_reactor_bounds(1, 512, 394) != exec_anomalous_oculus_card_bounds(532, 195, 430, 398) then return 66 end if
+    let nw = exec_anomalous_oculus_reactor_bounds(0, 0, 0)
+    let se = exec_anomalous_oculus_reactor_bounds(1, 1023, 767)
+    if nw != exec_anomalous_oculus_card_bounds(8, 56, 430, 398) then return 67 end if
+    if se != exec_anomalous_oculus_card_bounds(586, 314, 430, 398) then return 68 end if
+    if exec_anomalous_oculus_card_x(exec_anomalous_oculus_reactor_bounds(1, 0, 0)) != 478 then return 69 end if
+    if exec_anomalous_oculus_card_x(exec_anomalous_oculus_reactor_bounds(0, 1023, 767)) != 116 then return 70 end if
     let check = exec_anomalous_oculus_card_test_limits()
     if check != 0 then return check end if
     let original = exec_anomalous_oculus_card_bounds(62, 195, 430, 398)

@@ -282,7 +282,25 @@ fn exec_anomalous_oculus_palette_test_profile() -> i64
     return 0
 end fn
 
+fn exec_anomalous_oculus_reactor_test_search() -> i64
+    exec_anomalous_oculus_palette_test_type("INPUT poi ")
+    if exec_anomalous_oculus_reactor_match("Input", "Pointer", "tools atoms") != 1 then return 186 end if
+    if exec_anomalous_oculus_reactor_match("Input", "Keyboard", "tools atoms") != 0 then return 187 end if
+    if exec_anomalous_oculus_reactor_match("Workspace", "Pointer", "tools atoms") != 0 then return 188 end if
+    exec_anomalous_oculus_palette_test_type("key")
+    if exec_anomalous_oculus_reactor_match("Input", "Keyboard", "tools atoms") != 1 then return 189 end if
+    exec_anomalous_oculus_palette_test_type("shipped split workspace")
+    if exec_anomalous_oculus_reactor_match("Workspace", "Split across", "shipped layouts") != 1 then return 190 end if
+    if exec_anomalous_oculus_reactor_match("Input", "Split down", "shipped layouts") != 0 then return 191 end if
+    exec_anomalous_oculus_palette_test_type("my saved")
+    if exec_anomalous_oculus_reactor_match("Input", "Recall layout", "my saved personal layouts") != 1 then return 192 end if
+    exec_anomalous_oculus_palette_query_clear()
+    return 0
+end fn
+
 fn main() -> i64
+    let filter = exec_anomalous_oculus_reactor_test_search()
+    if filter != 0 then return filter end if
     let profile = exec_anomalous_oculus_palette_test_profile()
     if profile != 0 then return profile end if
     let edit = exec_anomalous_oculus_palette_test_edit()

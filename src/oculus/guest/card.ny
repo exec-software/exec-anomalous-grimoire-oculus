@@ -36,6 +36,14 @@ fn exec_anomalous_oculus_card_limit(value: i64, low: i64, high: i64) -> i64
     return value
 end fn
 
+# The two shipped cards move as one. Limit the full pair before adding
+# the peer offset so neither clipping nor snap can alter the 40 px gap.
+pub fn exec_anomalous_oculus_reactor_bounds(index: i64, cx: i64, cy: i64) -> i64
+    let x = exec_anomalous_oculus_card_limit(cx - 450, card_left, card_right - 900)
+    let y = exec_anomalous_oculus_card_limit(cy - 199, card_top, card_bottom - 398)
+    return exec_anomalous_oculus_card_bounds(x + index * 470, y, 430, 398)
+end fn
+
 # Split margins are inside each pane. Keep enough room for both instruments
 # and ignore travel along the divider. The edge is a surface coordinate.
 pub const split_side: i64 = 16

@@ -460,6 +460,26 @@ fn exec_anomalous_oculus_palette_contains(field: text, start: i64, stop: i64) ->
     return 0
 end fn
 
+# Each word must belong to the same application or one of the row's
+# fields. A literal "key" here finds Keyboard, never a shortcut binding.
+pub fn exec_anomalous_oculus_reactor_match(app: text, title: text, section: text) -> i64
+    let mut start: i64 = 0
+    while start < length do
+        let mut stop = start
+        while stop < length do
+            if exec_anomalous_oculus_palette_query_token(stop) == 27 then break end if
+            stop = stop + 1
+        end while
+        if exec_anomalous_oculus_palette_contains(app, start, stop) == 0 then
+            if exec_anomalous_oculus_palette_contains(title, start, stop) == 0 then
+                if exec_anomalous_oculus_palette_contains(section, start, stop) == 0 then return 0 end if
+            end if
+        end if
+        start = stop + 1
+    end while
+    return 1
+end fn
+
 # Return the requested base key, zero for an explicitly cleared row or
 # -1 for an ordinary text query. Trailing space is already trimmed.
 fn exec_anomalous_oculus_palette_key_filter(size: i64) -> i64
