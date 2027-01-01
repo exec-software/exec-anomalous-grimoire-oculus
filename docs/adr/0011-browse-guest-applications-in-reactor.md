@@ -27,8 +27,11 @@ a tool over empty space, Wiring and split or staged drops. Cancel capture
 on keyboard input. An explicit click can still choose a layout in a split.
 
 Record the complete edit once through [desk history](0010-remember-both-guest-desks.md).
-Reuse the normal profile staging boundary. Keep a separate two-word
-snapshot per application in the presenter for Save, Replace and Recall.
+Use the profile change test for history too. Dropping a tool on itself
+or returning to an identical pair can change focus alone. Preserve redo
+unless a different card becomes visible on a single-card stage.
+
+Keep a separate two-word snapshot per application in the presenter for Save, Replace and Recall.
 
 ## Consequences
 

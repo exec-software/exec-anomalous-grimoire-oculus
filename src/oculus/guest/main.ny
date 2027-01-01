@@ -193,9 +193,10 @@ fn exec_anomalous_oculus_desks_profile_stage(before: i64, previous_right: i64)
 end fn
 
 fn exec_anomalous_oculus_desk_record(before: i64, previous_right: i64)
-    if before == exec_anomalous_oculus_desk_snapshot() then
-        if previous_right == right_bounds then return end if
-    end if
+    # Focus alone only edits a visible single-card stage. A same-tool
+    # drop or an unchanged default must preserve the previous redo.
+    let current = exec_anomalous_oculus_desk_snapshot()
+    if exec_anomalous_oculus_desk_profile_changed(before, previous_right, current, right_bounds, wiring) == 0 then return end if
     history_right = previous_right
     past = before
     future = 0
