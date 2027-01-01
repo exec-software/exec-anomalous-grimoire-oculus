@@ -2,11 +2,11 @@ nildata 1
 object
   schema is "djinn.project.v1"
   name is "anomalous-grimoire-oculus"
-  version is "v1-rc.5"
+  version is "v6"
   build is an object
     driver is "project-unit"
     licenseFile is "license"
-    versionFile is "version"
+    versionFile is "VERSION"
     packageFiles is an array
       item is "contributors.md"
       item is "docs"
