@@ -83,6 +83,57 @@ fn exec_anomalous_oculus_card_test_tween() -> i64
     return 0
 end fn
 
+fn exec_anomalous_oculus_card_test_profile() -> i64
+    let left = exec_anomalous_oculus_card_bounds(8, 56, 1008, 656)
+    let peer = exec_anomalous_oculus_card_bounds(781, 482, 235, 230)
+    let one: i64 = 1
+    let two: i64 = 2
+    let three: i64 = 3
+    let workspace = left + (one << 42)
+    let input = left + (two << 40) + (three << 42)
+    let home = one << 46
+    let focus = one << 47
+    let stage = input + (three << 44)
+    if exec_anomalous_oculus_desk_profile_valid(workspace, peer) != 1 then return 38 end if
+    if exec_anomalous_oculus_desk_profile_valid(stage + home + focus, peer) != 1 then return 39 end if
+    if exec_anomalous_oculus_desk_profile_valid(0, 0) != 0 then return 40 end if
+    if exec_anomalous_oculus_desk_profile_valid(workspace + (one << 58), peer) != 0 then return 41 end if
+    if exec_anomalous_oculus_desk_profile_valid(input, peer + (one << 40)) != 0 then return 42 end if
+    if exec_anomalous_oculus_desk_profile_valid(workspace + (one << 40), peer) != 0 then return 43 end if
+    if exec_anomalous_oculus_desk_profile_valid(workspace + home, peer) != 0 then return 44 end if
+    if exec_anomalous_oculus_desk_profile_valid(workspace + (one << 48), peer) != 0 then return 45 end if
+    if exec_anomalous_oculus_desk_profile_valid(stage + (one << 48), peer) != 0 then return 46 end if
+    if exec_anomalous_oculus_desk_profile_valid(workspace - 1, peer) != 0 then return 47 end if
+    if exec_anomalous_oculus_desk_profile_valid(workspace - (one << 10), peer) != 0 then return 48 end if
+    if exec_anomalous_oculus_desk_profile_valid(input, peer - (one << 20)) != 0 then return 49 end if
+    if exec_anomalous_oculus_desk_profile_valid(input, peer - (one << 30)) != 0 then return 50 end if
+    if exec_anomalous_oculus_desk_profile_valid(input, peer + 1) != 0 then return 51 end if
+    if exec_anomalous_oculus_desk_profile_valid(input, peer + (one << 10)) != 0 then return 52 end if
+    let mut edge: i64 = 0
+    while edge < 1024 do
+        let across = workspace + (one << 44) + (edge << 48)
+        let down = input + (two << 44) + home + focus + (edge << 48)
+        let valid_x = exec_anomalous_oculus_desk_profile_valid(across, peer)
+        let valid_y = exec_anomalous_oculus_desk_profile_valid(down, peer)
+        if edge >= 267 and edge <= 757 then
+            if valid_x != 1 then return 53 end if
+        else if valid_x != 0 then return 54 end if
+        if edge >= 314 and edge <= 462 then
+            if valid_y != 1 then return 55 end if
+        else if valid_y != 0 then return 56 end if
+        edge = edge + 1
+    end while
+    if exec_anomalous_oculus_desk_profile_changed(input, peer, input, peer, 0) != 0 then return 57 end if
+    if exec_anomalous_oculus_desk_profile_changed(input, peer, input + focus, peer, 0) != 0 then return 58 end if
+    if exec_anomalous_oculus_desk_profile_changed(stage, peer, stage + focus, peer, 0) != 1 then return 59 end if
+    if exec_anomalous_oculus_desk_profile_changed(stage, peer, stage + focus, peer, 1) != 0 then return 60 end if
+    if exec_anomalous_oculus_desk_profile_changed(stage + home, peer, stage + home + focus, peer, 0) != 0 then return 61 end if
+    if exec_anomalous_oculus_desk_profile_changed(stage, peer, stage + home, peer, 0) != 1 then return 62 end if
+    if exec_anomalous_oculus_desk_profile_changed(input, peer, input, peer - 1, 0) != 1 then return 63 end if
+    if exec_anomalous_oculus_desk_profile_changed(workspace, peer, input, peer, 0) != 1 then return 64 end if
+    return 0
+end fn
+
 fn main() -> i64
     let check = exec_anomalous_oculus_card_test_limits()
     if check != 0 then return check end if
@@ -100,5 +151,7 @@ fn main() -> i64
     if exec_anomalous_oculus_card_move(near, peer, 0, 0, 1) != near then return 13 end if
     let divider = exec_anomalous_oculus_card_test_divider()
     if divider != 0 then return divider end if
-    return exec_anomalous_oculus_card_test_tween()
+    let tween = exec_anomalous_oculus_card_test_tween()
+    if tween != 0 then return tween end if
+    return exec_anomalous_oculus_card_test_profile()
 end fn

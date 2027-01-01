@@ -72,13 +72,19 @@ Desks, the command palette, Reactor and Settings are on the right.
 | C or T | Open Canvas to choose a background and motion, or press T to switch theme. |
 | M | Toggle canvas motion. Click the empty canvas for a ripple while motion is running. |
 | Escape | Cancel shortcut capture, dismiss an inlay or leave a stage. |
-| Q from the desk | Return to the bootstrap shell. Type `desktop` and press Enter for a fresh session. |
+| Q from the desk | Return to the bootstrap shell. Type `desktop` and press Enter to reopen Workspace. |
 
 Try dragging the two diagonal lines on **Geometry**. Its map and readings
 follow the proposed rectangle. Press **Escape** before release to cancel,
 or **Ctrl+Z** after release to undo. The minimum is 235 × 230 pixels.
-Both desks keep their own sizes for this session. Use **Home** to resize
-cards while a stage or split is set aside. Snap applies only to moves.
+Use **Home** to resize cards while a stage or split is set aside.
+Snap applies only to moves.
+
+[Both guest desks](docs/adr/0010-remember-both-guest-desks.md) keep their
+card positions, sizes, instruments, split or stage and Home state when you
+return to the shell and run `desktop`. Workspace opens first. Use **Tab**
+to see Input. Undo history starts fresh. A cancelled drag leaves the last
+committed arrangement intact.
 
 Choose **Split across** and drag the centre grip. Geometry updates its
 width while Session takes the remaining space. **Shift+Left/Right** moves
@@ -213,9 +219,9 @@ another key. A fresh CPU session shows **Direct**.
 The guest uses a fixed 1024 × 768 RGB8 output, a US set-1 keyboard and a
 relative pointer. It redraws on input, during short transitions and while
 canvas motion is active.
-User-supplied shaders, image and movie providers,
-persistent profiles, editing connections and the server-backed HTML control are outside
-this guest profile. The controls below describe the Linux targets.
+User-supplied shaders, image and movie providers, named user profiles,
+editing connections and the server-backed HTML control are outside this
+guest profile. The controls below describe the Linux targets.
 
 ## Choose a host target
 

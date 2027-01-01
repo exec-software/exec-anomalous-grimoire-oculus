@@ -56,6 +56,53 @@ pub fn exec_anomalous_oculus_card_divider(layout: i64, edge: i64, dx: i64, dy: i
     return edge
 end fn
 
+# Restore only legal free rectangles. A split, a held stage and a tween
+# can all paint outside these limits without changing the stored boxes.
+fn exec_anomalous_oculus_card_bounds_valid(box: i64) -> i64
+    let x = exec_anomalous_oculus_card_x(box)
+    let y = exec_anomalous_oculus_card_y(box)
+    let w = exec_anomalous_oculus_card_width(box)
+    let h = exec_anomalous_oculus_card_height(box)
+    if x < card_left then return 0 end if
+    if y < card_top then return 0 end if
+    if w < card_min_width then return 0 end if
+    if h < card_min_height then return 0 end if
+    if x + w > card_right then return 0 end if
+    if y + h > card_bottom then return 0 end if
+    return 1
+end fn
+
+# Each pair has the same shape as the desk's undo snapshot. Derive valid
+# divider coordinates from the actual drag limits for each split.
+pub fn exec_anomalous_oculus_desk_profile_valid(saved: i64, peer: i64) -> i64
+    if (saved >> 58) != 0 then return 0 end if
+    if (peer >> 40) != 0 then return 0 end if
+    if exec_anomalous_oculus_card_bounds_valid(saved) == 0 then return 0 end if
+    if exec_anomalous_oculus_card_bounds_valid(peer) == 0 then return 0 end if
+    if ((saved >> 40) & 3) == ((saved >> 42) & 3) then return 0 end if
+    let layout = (saved >> 44) & 3
+    let edge = saved >> 48
+    if layout == 0 then
+        if ((saved >> 46) & 1) != 0 then return 0 end if
+        if edge != 0 then return 0 end if
+    else if layout == 3 then
+        if edge != 0 then return 0 end if
+    else if exec_anomalous_oculus_card_divider(layout, edge, 0, 0) != edge then return 0 end if
+    return 1
+end fn
+
+# Focus alone changes the composition only when a stage is showing one
+# instrument. In Home and Wiring it leaves the held stage untouched.
+pub fn exec_anomalous_oculus_desk_profile_changed(before: i64, old_peer: i64, after: i64, peer: i64, wiring: i64) -> i64
+    if old_peer != peer then return 1 end if
+    if before == after then return 0 end if
+    let focus: i64 = 0x800000000000
+    if before - (before & focus) != after - (after & focus) then return 1 end if
+    if wiring != 0 then return 0 end if
+    if ((after >> 44) & 7) == 3 then return 1 end if
+    return 0
+end fn
+
 # Always take the displacement from the original press. A clamped preview
 # can be reversed without a jump, even after crossing the opposite corner.
 pub fn exec_anomalous_oculus_card_resize(box: i64, dx: i64, dy: i64) -> i64

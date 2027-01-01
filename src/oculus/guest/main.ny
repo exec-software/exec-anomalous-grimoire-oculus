@@ -24,6 +24,9 @@ end fn
 fn exec_anomalous_vessel_workspace_canvas_profile(profile: i64) -> i64
 end fn
 @interop("host")
+fn exec_anomalous_vessel_workspace_desks_profile(first: i64, first_right: i64, second: i64, second_right: i64) -> i64
+end fn
+@interop("host")
 fn exec_anomalous_vessel_workspace_display_word(index: i64) -> i64
 end fn
 @interop("host")
@@ -144,6 +147,32 @@ fn exec_anomalous_oculus_desk_restore(saved: i64, peer: i64) -> i64
     selected = (saved >> 47) & 1
     split_edge = (saved >> 48) & 1023
     return previous_right
+end fn
+
+# Display words 14 through 17 always start with Workspace, even when
+# the last edit was on Input. Keep both defaults if either pair fails.
+fn exec_anomalous_oculus_desks_profile_restore()
+    let first = exec_anomalous_vessel_workspace_display_word(14)
+    let first_right = exec_anomalous_vessel_workspace_display_word(15)
+    let second = exec_anomalous_vessel_workspace_display_word(16)
+    let second_right = exec_anomalous_vessel_workspace_display_word(17)
+    if exec_anomalous_oculus_desk_profile_valid(first, first_right) == 0 then return end if
+    if exec_anomalous_oculus_desk_profile_valid(second, second_right) == 0 then return end if
+    let previous_right = exec_anomalous_oculus_desk_restore(first, first_right)
+    other_snapshot = second
+    other_right_bounds = second_right
+end fn
+
+# Sample committed state at the input boundary. Drag previews, tween
+# layers and history slots never enter either pair.
+fn exec_anomalous_oculus_desks_profile_stage(before: i64, previous_right: i64)
+    let current = exec_anomalous_oculus_desk_snapshot()
+    if exec_anomalous_oculus_desk_profile_changed(before, previous_right, current, right_bounds, wiring) == 0 then return end if
+    if desk == 0 then
+        let first = exec_anomalous_vessel_workspace_desks_profile(current, right_bounds, other_snapshot, other_right_bounds)
+    else
+        let second = exec_anomalous_vessel_workspace_desks_profile(other_snapshot, other_right_bounds, current, right_bounds)
+    end if
 end fn
 
 fn exec_anomalous_oculus_desk_record(before: i64, previous_right: i64)
@@ -2758,6 +2787,7 @@ fn main() -> i64
     other_right_bounds = right_bounds
     left_kind = 0
     right_kind = 1
+    exec_anomalous_oculus_desks_profile_restore()
     preferred_timing = exec_anomalous_vesper_edid_timing(
         exec_anomalous_vessel_workspace_display_word(6),
         exec_anomalous_vessel_workspace_display_word(7),
@@ -2787,6 +2817,8 @@ fn main() -> i64
             end if
         else
             let old_desk = desk
+            let before = exec_anomalous_oculus_desk_snapshot()
+            let previous_right = right_bounds
             let previous = exec_anomalous_oculus_desk_arrangement()
             let left = exec_anomalous_oculus_desk_card_layer(0)
             let right = exec_anomalous_oculus_desk_card_layer(1)
@@ -2801,6 +2833,7 @@ fn main() -> i64
                 last_code = event
                 exec_anomalous_oculus_input_keyboard(event)
             end if
+            if old_desk == desk then exec_anomalous_oculus_desks_profile_stage(before, previous_right) end if
             if event < 0 then motion_step = 0
             else exec_anomalous_oculus_desk_motion_after(old_desk, previous, left, right) end if
         end if
