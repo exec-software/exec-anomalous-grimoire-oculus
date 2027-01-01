@@ -109,6 +109,28 @@ const reactor_cancel: i64 = reactor_desks + 2
 const workbench_remove: i64 = reactor_desks + 3
 const workbench_open: i64 = reactor_desks + 4
 const workbench_edit: i64 = workbench_open + 6
+const atom_find: i64 = workbench_edit + 6
+const atom_settings: i64 = atom_find + 2
+const atom_result: i64 = atom_settings + 2
+const atom_toggle: i64 = atom_result + binding_count
+const atom_close: i64 = atom_toggle + 1
+const atom_page: i64 = atom_close + 1
+const atom_meter: i64 = atom_page + 1
+let* permission_metrics: i64 = 0
+let* permission_views: i64 = 1
+let* tutor_guide: i64 = 0
+let* tutor_step: i64 = 0
+let* tutor_owner: i64 = 0
+let* tutor_kind: i64 = 0
+let* tutor_card: i64 = 0
+let* tutor_project: i64 = 0
+let* tutor_target: i64 = 0
+let* tutor_box: i64 = 0
+let* parked_page: i64 = 0
+let* parked_choice: i64 = 0
+let* atom_focus: i64 = 0
+let* atom_matches: i64 = 0
+let* atom_row: i64 = 0
 let* workbench: i64 = 0
 let* other_workbench: i64 = 1
 let* preferred_view: i64 = -1
@@ -290,6 +312,7 @@ fn exec_anomalous_oculus_desk_card_key(code: i64) -> i64
 end fn
 
 fn exec_anomalous_oculus_desk_switch()
+    exec_anomalous_oculus_atom_blur()
     exec_anomalous_oculus_tooltip_clear()
     desk = 1 - desk
     let project = workbench
@@ -322,7 +345,43 @@ fn exec_anomalous_oculus_settings_page(page: i64) -> i64
     return 0
 end fn
 
+# One active application surface. An explicit alternate can park one
+# primary page and selection. Never carry shortcut capture, a confirmation
+# or a query into the alternate. Only the active inlay receives input.
+fn exec_anomalous_oculus_system_owner(page: i64) -> i64
+    if exec_anomalous_oculus_settings_page(page) == 1 then return action_settings end if
+    if page == action_activity then return page end if
+    if page == action_shapes then return page end if
+    if page == desk_list then return page end if
+    return 0
+end fn
+
+fn exec_anomalous_oculus_system_close()
+    let page = parked_page
+    let row = parked_choice
+    parked_page = 0
+    exec_anomalous_oculus_inlay_open(page)
+    if page != 0 then choice = row end if
+end fn
+
+fn exec_anomalous_oculus_system_alternate(key: i64) -> i64
+    if exec_anomalous_oculus_shortcut_lookup(key, 4) != 0 then return 0 end if
+    let action = exec_anomalous_oculus_shortcut_lookup(key, 0)
+    let owner = exec_anomalous_oculus_system_owner(action)
+    if owner == 0 then return 0 end if
+    if surface == action_commands then return 0 end if
+    if surface == action_reactor then return 0 end if
+    if exec_anomalous_oculus_system_owner(surface) == owner then
+        if parked_page != 0 then return 1 end if
+        parked_page = surface
+        parked_choice = choice
+    else parked_page = 0 end if
+    exec_anomalous_oculus_inlay_open(action)
+    return 1
+end fn
+
 fn exec_anomalous_oculus_inlay_open(next: i64)
+    exec_anomalous_oculus_atom_blur()
     palette_scope = palette_all
     palette_parent = 0
     if next == action_commands then
@@ -492,6 +551,16 @@ end fn
 fn exec_anomalous_oculus_reactor_form_finish(action: i64)
     let slot = reactor_naming
     let app = exec_anomalous_oculus_workbench_owner(slot)
+    if permission_views == 0 then
+        if action == workbench_remove then
+            reactor_conflict = 4
+            return
+        end if
+        if action == reactor_confirm then
+            reactor_conflict = 4
+            return
+        end if
+    end if
     if action == workbench_remove then
         if exec_anomalous_oculus_reactor_view(slot) == 0 then return end if
         if reactor_conflict != 3 then
@@ -521,6 +590,9 @@ fn exec_anomalous_oculus_reactor_form_finish(action: i64)
         end if
         exec_anomalous_oculus_reactor_install(slot, view, right_bounds, first, last)
         exec_anomalous_oculus_workbench_select(slot)
+        if tutor_guide == tutor_workbench then
+            if slot == 4 + tutor_project then tutor_step = tutor_done end if
+        end if
     else if action != reactor_cancel then
         if action != dismiss then return end if
     end if
@@ -707,7 +779,370 @@ fn exec_anomalous_oculus_shortcut_finish(result: i64)
     if result == 0 then editing = 0 end if
 end fn
 
+# A guide is a sequence of observed desktop actions. Opening one can
+# navigate to a surface but cannot edit a binding, a setting or a profile.
+fn exec_anomalous_oculus_tutor_start(id: i64)
+    if id < 0 then return end if
+    if id > tutor_count then return end if
+    if confirming != 0 then return end if
+    if editing != 0 then return end if
+    if reactor_naming >= 0 then return end if
+    if surface == canvas_tune then return end if
+    if holding != 0 then return end if
+    parked_page = 0
+    tutor_guide = id
+    tutor_step = 0
+    tutor_owner = desk
+    tutor_card = selected
+    tutor_kind = exec_anomalous_oculus_desk_owner_kind()
+    tutor_project = workbench
+    if id == 0 then exec_anomalous_oculus_inlay_open(tutor_library)
+    else if id == tutor_display then
+        exec_anomalous_oculus_inlay_open(action_settings)
+        choice = 2
+    else if id == tutor_shortcuts then
+        exec_anomalous_oculus_inlay_open(action_settings)
+        choice = 1
+    else
+        exec_anomalous_oculus_inlay_open(0)
+        wiring = 0
+    end if
+end fn
+
+fn exec_anomalous_oculus_tutor_input(code: i64, key: i64, mods: i64)
+    if code == 1 then
+        if exec_anomalous_oculus_palette_query_size() > 0 then
+            exec_anomalous_oculus_palette_query_clear()
+            choice = 0
+        else exec_anomalous_oculus_inlay_open(0) end if
+    else if code == 28 then
+        if chosen > tutor_library then exec_anomalous_oculus_tutor_start(chosen - tutor_library) end if
+    else if code == 72 then
+        if choices > 0 then choice = (choice + choices - 1) % choices end if
+    else if code == 80 then
+        if choices > 0 then choice = (choice + 1) % choices end if
+    else
+        let size = exec_anomalous_oculus_palette_query_size()
+        if code == 14 then exec_anomalous_oculus_palette_query_edit(8)
+        else if mods <= 1 then exec_anomalous_oculus_palette_query_edit(key) end if
+        if size != exec_anomalous_oculus_palette_query_size() then choice = 0 end if
+    end if
+end fn
+
+# Read the active surface before each paint. Only a fresh target with
+# the expected owner may supply the next anchor. A detour ends guidance.
+fn exec_anomalous_oculus_tutor_target() -> i64
+    if tutor_guide == 0 then return 0 end if
+    if tutor_owner != desk then return 0 end if
+    if tutor_step == tutor_done then return tutor_stop end if
+    if tutor_guide == tutor_card_settings then
+        if tutor_card != selected then return 0 end if
+        if tutor_kind != exec_anomalous_oculus_desk_owner_kind() then return 0 end if
+        if wiring != 0 then return 0 end if
+        if atom_focus == atom_settings then tutor_step = 1
+        else if surface == atom_page then tutor_step = 1
+        else if surface != 0 then return 0
+        else if tutor_step != 0 then return 0
+        else return atom_settings + selected end if
+        return atom_toggle
+    end if
+    if tutor_guide == tutor_workbench then
+        if tutor_project != workbench then return 0 end if
+        if reactor_naming == 4 + workbench then
+            tutor_step = 1
+            return tutor_name
+        end if
+        if tutor_step != 0 then return 0 end if
+        if surface != 0 then return 0 end if
+        if wiring != 0 then return 0 end if
+        return workbench_edit + 4 + workbench
+    end if
+    if surface == action_settings then
+        if tutor_guide == tutor_display then return action_category_display end if
+        return action_category_shortcuts
+    end if
+    if tutor_guide == tutor_display then
+        if surface == action_category_display then
+            tutor_step = tutor_done
+            return tutor_stop
+        end if
+    else if surface == action_category_shortcuts then
+        if confirming != 0 then return 0 end if
+        tutor_step = 1
+        if editing != 0 then tutor_step = 2 end if
+        if choice >= binding_count then return bind_start end if
+        return bind_start + choice
+    end if
+    return 0
+end fn
+
+fn exec_anomalous_oculus_tutor_book(x: i64, y: i64)
+    exec_anomalous_oculus_input_hit_region(x - 13, y - 13, 26, 26, tutor_library)
+    let mut tone = exec_anomalous_oculus_theme_dim()
+    if hovered == tutor_library then tone = exec_anomalous_oculus_theme_ink() end if
+    if tutor_guide != 0 then tone = exec_anomalous_oculus_theme_accent() end if
+    if surface == tutor_library then tone = exec_anomalous_oculus_theme_accent() end if
+    exec_anomalous_oculus_draw_stroke(x - 7, y - 5, x, y - 3, tone)
+    exec_anomalous_oculus_draw_stroke(x, y - 3, x + 7, y - 5, tone)
+    exec_anomalous_oculus_draw_stroke(x - 7, y + 4, x, y + 6, tone)
+    exec_anomalous_oculus_draw_stroke(x, y + 6, x + 7, y + 4, tone)
+    exec_anomalous_oculus_draw_box(x - 7, y - 5, 1, 10, tone)
+    exec_anomalous_oculus_draw_box(x, y - 3, 1, 10, tone)
+    exec_anomalous_oculus_draw_box(x + 7, y - 5, 1, 10, tone)
+end fn
+
+fn exec_anomalous_oculus_tutor_library_paint()
+    let ink = exec_anomalous_oculus_theme_ink()
+    let dim = exec_anomalous_oculus_theme_dim()
+    let accent = exec_anomalous_oculus_theme_accent()
+    exec_anomalous_oculus_draw_layer(0, 33, 1024, 735, 125)
+    exec_anomalous_oculus_draw_box(0, 33, 1024, 735, exec_anomalous_oculus_theme_edge())
+    exec_anomalous_oculus_draw_layer(255, 125, 514, 460, 255)
+    exec_anomalous_oculus_input_hit_region(255, 125, 514, 460, 0)
+    exec_anomalous_oculus_draw_rounded(255, 125, 514, 460, 13, exec_anomalous_oculus_theme_field())
+    exec_anomalous_oculus_text_tracked(286, 158, 22, ink, "TUTOR", 170)
+    exec_anomalous_oculus_text_label(650, 167, 11, dim, "F1")
+    exec_anomalous_oculus_input_hit_region(710, 149, 35, 35, dismiss)
+    exec_anomalous_oculus_draw_stroke(722, 161, 731, 170, dim)
+    exec_anomalous_oculus_draw_stroke(731, 161, 722, 170, dim)
+    exec_anomalous_oculus_palette_find_glyph(286, 211, dim)
+    if exec_anomalous_oculus_palette_query_size() == 0 then
+        exec_anomalous_oculus_text_label(312, 212, 13, dim, "What would you like to do?")
+    else exec_anomalous_oculus_palette_query_paint(312, 212) end if
+    exec_anomalous_oculus_draw_box(286, 238, 452, 1, exec_anomalous_oculus_theme_tint(accent, 75))
+    let mut id: i64 = 1
+    while id <= tutor_count do
+        if exec_anomalous_oculus_tutor_matches(id) == 1 then
+            let top = 254 + choices * 64
+            let action = tutor_library + id
+            exec_anomalous_oculus_input_hit_region(272, top, 480, 60, action)
+            let mut tone = dim
+            if choice == choices then
+                chosen = action
+                exec_anomalous_oculus_draw_rounded(272, top, 480, 60, 6, exec_anomalous_oculus_theme_tint(accent, 12))
+                exec_anomalous_oculus_draw_box(272, top + 6, 2, 48, accent)
+                tone = accent
+            end if
+            if hovered == action then tone = ink end if
+            exec_anomalous_oculus_system_glyph(298, top + 29, exec_anomalous_oculus_tutor_icon(id), tone)
+            exec_anomalous_oculus_text_label(322, top + 12, 14, ink, exec_anomalous_oculus_tutor_title(id))
+            exec_anomalous_oculus_text_label(322, top + 35, 11, dim, exec_anomalous_oculus_tutor_summary(id))
+            exec_anomalous_oculus_draw_stroke(722, top + 25, 727, top + 30, tone)
+            exec_anomalous_oculus_draw_stroke(727, top + 30, 722, top + 35, tone)
+            choices = choices + 1
+        end if
+        id = id + 1
+    end while
+    if choices == 0 then
+        exec_anomalous_oculus_text_centred(512, 341, 15, ink, "No guide for this task yet")
+        exec_anomalous_oculus_text_centred(512, 368, 12, dim, "Press Esc to see all guides")
+    end if
+    exec_anomalous_oculus_draw_box(286, 526, 452, 1, exec_anomalous_oculus_theme_rule())
+    exec_anomalous_oculus_text_label(286, 548, 12, dim, "Enter to start     Esc to leave")
+end fn
+
+fn exec_anomalous_oculus_tutor_tip()
+    if tutor_guide == 0 then return end if
+    let accent = exec_anomalous_oculus_theme_accent()
+    let ink = exec_anomalous_oculus_theme_ink()
+    let dim = exec_anomalous_oculus_theme_dim()
+    let mut x: i64 = 340
+    let mut y: i64 = 615
+    let mut line = exec_anomalous_oculus_tutor_instruction(tutor_guide, tutor_step)
+    if tutor_step != tutor_done then
+        if tutor_box == 0 then
+            tutor_guide = 0
+            return
+        end if
+        let left = exec_anomalous_oculus_card_x(tutor_box)
+        let top = exec_anomalous_oculus_card_y(tutor_box)
+        let width = exec_anomalous_oculus_card_width(tutor_box)
+        let height = exec_anomalous_oculus_card_height(tutor_box)
+        let middle = left + width / 2
+        x = middle - 172
+        if x < 12 then x = 12 end if
+        if x > 668 then x = 668 end if
+        y = top + height + 14
+        if y > 660 then y = top - 102 end if
+        exec_anomalous_oculus_draw_layer(0, 33, 1024, 735, 255)
+        exec_anomalous_oculus_draw_border(left - 2, top - 2, width + 4, height + 4, accent)
+        # Keep the name field, Save and Cancel usable together in Reactor.
+        if tutor_target == tutor_name then
+            x = left - 358
+            y = top + height / 2 - 44
+            exec_anomalous_oculus_draw_box(left - 14, y + 44, 14, 1, accent)
+        else if y > top then exec_anomalous_oculus_draw_box(middle, top + height, 1, 14, accent)
+        else exec_anomalous_oculus_draw_box(middle, y + 88, 1, 14, accent) end if
+    end if
+    exec_anomalous_oculus_draw_layer(x, y, 344, 88, 255)
+    exec_anomalous_oculus_draw_rounded(x, y, 344, 88, 9, exec_anomalous_oculus_theme_edge())
+    exec_anomalous_oculus_input_hit_region(x, y, 344, 88, 0)
+    exec_anomalous_oculus_input_hit_region(x + 305, y + 5, 34, 32, tutor_stop)
+    exec_anomalous_oculus_draw_stroke(x + 318, y + 17, x + 326, y + 25, dim)
+    exec_anomalous_oculus_draw_stroke(x + 326, y + 17, x + 318, y + 25, dim)
+    exec_anomalous_oculus_text_tracked(x + 17, y + 16, 10, accent, "TUTOR", 93)
+    if tutor_step == tutor_done then
+        exec_anomalous_oculus_text_label(x + 77, y + 16, 11, dim, "Complete")
+    else
+        exec_anomalous_oculus_text_number(x + 77, y + 16, 11, dim, tutor_step + 1)
+        exec_anomalous_oculus_text_label(x + 91, y + 16, 11, dim, "/")
+        exec_anomalous_oculus_text_number(x + 102, y + 16, 11, dim, exec_anomalous_oculus_tutor_steps(tutor_guide))
+    end if
+    exec_anomalous_oculus_text_label(x + 17, y + 38, 14, ink, line)
+    exec_anomalous_oculus_text_label(x + 17, y + 63, 11, dim, exec_anomalous_oculus_tutor_title(tutor_guide))
+end fn
+
+# Decisions here limit what the presenter may do in this session. They
+# cannot extend the authority of a vessel, an agent or a connected package.
+const permission_section: i64 = permission_hub + 1
+const permission_allow: i64 = permission_section + 4
+const permission_block: i64 = permission_allow + 1
+const permission_visit: i64 = permission_block + 1
+
+fn exec_anomalous_oculus_permission_action(action: i64)
+    if action == permission_hub then
+        if confirming != 0 then return end if
+        if editing != 0 then return end if
+        if reactor_naming >= 0 then return end if
+        if surface == permission_hub then return end if
+        parked_page = 0
+        exec_anomalous_oculus_inlay_open(permission_hub)
+        return
+    end if
+    if surface != permission_hub then return end if
+    if action < permission_allow then
+        choice = action - permission_section
+        return
+    end if
+    if action == permission_visit then
+        if choice == 2 then exec_anomalous_oculus_inlay_open(atoma_status) end if
+        if choice == 3 then exec_anomalous_oculus_inlay_open(action_settings) end if
+        return
+    end if
+    let mut state: i64 = 0
+    if action == permission_allow then state = 1
+    else if action != permission_block then return end if
+    if choice == 0 then permission_metrics = state end if
+    if choice == 1 then permission_views = state end if
+end fn
+
+fn exec_anomalous_oculus_permission_paint()
+    let dim = exec_anomalous_oculus_theme_dim()
+    let ink = exec_anomalous_oculus_theme_ink()
+    let accent = exec_anomalous_oculus_theme_accent()
+    let rule = exec_anomalous_oculus_theme_rule()
+    exec_anomalous_oculus_draw_layer(0, 33, 1024, 735, 255)
+    exec_anomalous_oculus_draw_box(0, 33, 1024, 735, exec_anomalous_oculus_theme_edge())
+    exec_anomalous_oculus_input_hit_region(0, 33, 1024, 735, 0)
+    exec_anomalous_oculus_system_glyph(91, 116, permission_hub, accent)
+    exec_anomalous_oculus_text_tracked(115, 103, 24, ink, "PERMISSIONS", 162)
+    exec_anomalous_oculus_text_label(84, 155, 13, dim, "Manage access on this desktop for the current session.")
+    exec_anomalous_oculus_input_hit_region(898, 94, 44, 44, dismiss)
+    exec_anomalous_oculus_draw_stroke(915, 111, 925, 121, dim)
+    exec_anomalous_oculus_draw_stroke(915, 121, 925, 111, dim)
+    exec_anomalous_oculus_draw_box(84, 195, 856, 1, rule)
+    exec_anomalous_oculus_draw_box(348, 225, 1, 350, rule)
+    choices = 4
+    chosen = permission_visit
+    let mut i: i64 = 0
+    while i < choices do
+        let y = 232 + i * 62
+        let mut title = "Data access"
+        let mut icon = action_activity
+        if i == 1 then
+            title = "Workflow actions"
+            icon = wiring_layer
+        else if i == 2 then
+            title = "Agents"
+            icon = action_shapes
+        else if i == 3 then
+            title = "Settings"
+            icon = action_settings
+        end if
+        exec_anomalous_oculus_input_hit_region(82, y, 240, 52, permission_section + i)
+        let mut tone = dim
+        if hovered == permission_section + i then tone = ink end if
+        if choice == i then
+            exec_anomalous_oculus_draw_rounded(82, y, 240, 52, 7, exec_anomalous_oculus_theme_tint(accent, 13))
+            exec_anomalous_oculus_draw_box(82, y + 8, 2, 36, accent)
+            tone = ink
+        end if
+        exec_anomalous_oculus_system_glyph(108, y + 26, icon, tone)
+        exec_anomalous_oculus_text_label(134, y + 19, 14, tone, title)
+        i = i + 1
+    end while
+    let mut status = permission_metrics
+    let mut area = "SESSION   /   READ"
+    let mut title = "Frame usage"
+    let mut purpose = "Show draw commands and compositor layers on the Session dial."
+    let mut scope = "Both desks can read the last completed frame. No history is kept."
+    let mut extra = "Choose a source in the dial's card settings."
+    let mut link = "Open Settings"
+    if choice == 1 then
+        status = permission_views
+        area = "REACTOR   /   WRITE"
+        title = "Edit saved workbenches"
+        purpose = "Allow Reactor to create, update and remove named layouts."
+        scope = "Blocking edits keeps existing projects and views available to open."
+        extra = "Live desk and canvas changes are independent."
+    else if choice == 2 then
+        area = "DEFAULT AGENT   /   OFFLINE"
+        title = exec_anomalous_vessels_atoma_name()
+        purpose = exec_anomalous_vessels_atoma_offline()
+        scope = "Agent requests and delegated actions are unavailable here."
+        extra = "Opening a guide never approves a request."
+        link = "Agent status"
+    else if choice == 3 then
+        area = "DESKTOP   /   PREFERENCES"
+        title = "System settings"
+        purpose = "Review appearance, keyboard shortcuts, display and drawer."
+        scope = "Card settings belong to the selected instrument on its desk."
+        extra = "Select a card and press Ctrl + comma to open them."
+    end if
+    exec_anomalous_oculus_text_tracked(393, 247, 10, accent, area, 102)
+    exec_anomalous_oculus_text_label(393, 284, 24, ink, title)
+    exec_anomalous_oculus_text_label(393, 338, 14, ink, purpose)
+    exec_anomalous_oculus_text_label(393, 373, 13, dim, scope)
+    exec_anomalous_oculus_text_label(393, 400, 13, dim, extra)
+    exec_anomalous_oculus_draw_box(393, 453, 547, 1, rule)
+    if choice < 2 then
+        let mut state = "Blocked"
+        let mut action = permission_allow
+        let mut label = "Allow for session    Y"
+        if status == 1 then
+            state = "Allowed"
+            action = permission_block
+            label = "Block access    N"
+        end if
+        exec_anomalous_oculus_draw_rounded(393, 493, 7, 7, 3, accent)
+        exec_anomalous_oculus_text_label(413, 490, 14, ink, state)
+        exec_anomalous_oculus_input_hit_region(715, 474, 225, 46, action)
+        let mut edge = rule
+        if hovered == action then edge = accent end if
+        exec_anomalous_oculus_draw_border(715, 474, 225, 46, edge)
+        exec_anomalous_oculus_text_centred(827, 490, 13, ink, label)
+    else exec_anomalous_oculus_shortcut_button(393, 479, 185, permission_visit, link) end if
+    exec_anomalous_oculus_text_label(84, 655, 12, dim, "Up / Down to browse     Esc to return")
+end fn
+
 fn exec_anomalous_oculus_command_invoke(action: i64)
+    if action >= permission_hub then
+        exec_anomalous_oculus_permission_action(action)
+        return
+    end if
+    if action == tutor_stop then
+        tutor_guide = 0
+        return
+    end if
+    if action >= tutor_library then
+        if action == tutor_library then exec_anomalous_oculus_tutor_start(0)
+        else if surface == tutor_library then exec_anomalous_oculus_tutor_start(action - tutor_library) end if
+        return
+    end if
+    if action >= atom_find then
+        exec_anomalous_oculus_atom_activate(action)
+        return
+    end if
     if surface == canvas_tune then
         exec_anomalous_oculus_tide_control(action)
         return
@@ -719,6 +1154,14 @@ fn exec_anomalous_oculus_command_invoke(action: i64)
         return
     end if
     if action == 0 then return end if
+    if action == dismiss then
+        if parked_page != 0 then
+            exec_anomalous_oculus_system_close()
+            return
+        end if
+    end if
+    # A repeated primary launch focuses the current page in that app.
+    if action == exec_anomalous_oculus_system_owner(surface) then return end if
     if action >= workbench_open then
         exec_anomalous_oculus_workbench_action(action)
         return
@@ -1069,6 +1512,39 @@ fn exec_anomalous_oculus_input_keyboard(raw: i64)
     end if
     let capture = pressed
     pressed = 0
+    if raw >= 59 then
+        if raw <= 59 + tutor_count then
+            exec_anomalous_oculus_tutor_start(raw - 59)
+            return
+        end if
+    end if
+    if code == 1 then
+        if tutor_guide != 0 then
+            tutor_guide = 0
+            return
+        end if
+    end if
+    if surface == permission_hub then
+        if raw == 21 then exec_anomalous_oculus_permission_action(permission_allow)
+        else if raw == 49 then exec_anomalous_oculus_permission_action(permission_block)
+        else if code == 72 then choice = (choice + 3) % 4
+        else if code == 80 then choice = (choice + 1) % 4
+        else if code == 28 then exec_anomalous_oculus_permission_action(permission_visit)
+        else if code == 1 then exec_anomalous_oculus_inlay_open(0) end if
+        return
+    end if
+    if surface == tutor_library then
+        exec_anomalous_oculus_tutor_input(code, key, mods)
+        return
+    end if
+    if atom_focus != 0 then
+        exec_anomalous_oculus_atom_input(code, key, mods)
+        return
+    end if
+    if surface == atom_page then
+        exec_anomalous_oculus_atom_input(code, key, mods)
+        return
+    end if
     if exec_anomalous_oculus_tooltip_key(raw, code, key, mods) == 1 then return end if
     if confirming != 0 then
         # A repeated Enter on the reset row must not confirm a reset.
@@ -1089,8 +1565,19 @@ fn exec_anomalous_oculus_input_keyboard(raw: i64)
             editing = 0
             conflict = 0
         else if raw == 211 then exec_anomalous_oculus_command_invoke(shortcut_clear)
-        else if key >= 47 then exec_anomalous_oculus_shortcut_finish(exec_anomalous_oculus_shortcut_assign(editing - 1, key, mods)) end if
+        else if key >= 47 then
+            let old = exec_anomalous_oculus_shortcut_key(editing - 1) + 256 * exec_anomalous_oculus_shortcut_mods(editing - 1)
+            exec_anomalous_oculus_shortcut_finish(exec_anomalous_oculus_shortcut_assign(editing - 1, key, mods))
+            if editing == 0 then
+                if tutor_guide == tutor_shortcuts then
+                    if old != key + 256 * mods then tutor_step = tutor_done end if
+                end if
+            end if
+        end if
         return
+    end if
+    if mods == 4 then
+        if exec_anomalous_oculus_system_alternate(key) == 1 then return end if
     end if
     if surface == action_reactor then
         reactor_drag = 0
@@ -1102,7 +1589,7 @@ fn exec_anomalous_oculus_input_keyboard(raw: i64)
     if code == 1 then
         if capture != 0 then return end if
         if surface == action_commands then exec_anomalous_oculus_palette_cancel()
-        else if surface != 0 then exec_anomalous_oculus_inlay_open(0)
+        else if surface != 0 then exec_anomalous_oculus_system_close()
         else if wiring == 1 then wiring = 0
         else if home != 0 then exec_anomalous_oculus_command_invoke(action_home)
         else exec_anomalous_oculus_command_invoke(action_collapse) end if
@@ -1145,9 +1632,23 @@ fn exec_anomalous_oculus_input_keyboard(raw: i64)
         end if
         return
     end if
+    if raw == 25 then
+        if exec_anomalous_oculus_shortcut_lookup(key, mods) == 0 then
+            exec_anomalous_oculus_permission_action(permission_hub)
+            return
+        end if
+    end if
     # Contextual bindings defer to an assigned global shortcut.
     if mods == 2 then
         if exec_anomalous_oculus_shortcut_lookup(key, mods) == 0 then
+            if key == 102 then
+                exec_anomalous_oculus_atom_open(selected, atom_find)
+                return
+            end if
+            if code == 51 then
+                exec_anomalous_oculus_atom_open(selected, atom_settings)
+                return
+            end if
             if code == 28 then
                 exec_anomalous_oculus_reactor_form(4 + workbench)
                 return
@@ -1179,6 +1680,9 @@ end fn
 
 # Register regions in paint order. A new layer masks all lower hits.
 fn exec_anomalous_oculus_input_hit_region(x: i64, y: i64, w: i64, h: i64, action: i64)
+    if tutor_target != 0 then
+        if tutor_target == action then tutor_box = exec_anomalous_oculus_card_bounds(x, y, w, h) end if
+    end if
     if px < x then return end if
     if py < y then return end if
     if px >= x + w then return end if
@@ -1496,6 +2000,248 @@ fn exec_anomalous_oculus_desk_motion_after(old_desk: i64, previous: i64, left: i
     end if
 end fn
 
+# Only one atom on the visible desk can own a text editor. The editor
+# borrows the palette's bounded query storage until focus leaves the card.
+fn exec_anomalous_oculus_atom_blur()
+    if atom_focus != 0 then exec_anomalous_oculus_palette_query_clear() end if
+    atom_focus = 0
+    atom_matches = 0
+    atom_row = 0
+end fn
+
+fn exec_anomalous_oculus_atom_kind(index: i64) -> i64
+    if index == 0 then return left_kind end if
+    return right_kind
+end fn
+
+fn exec_anomalous_oculus_atom_open(index: i64, mode: i64)
+    if surface != 0 then return end if
+    if wiring != 0 then return end if
+    if holding != 0 then return end if
+    if exec_anomalous_oculus_desk_card_target(index) == 0 then return end if
+    let kind = exec_anomalous_oculus_atom_kind(index)
+    if mode == atom_find then
+        if exec_anomalous_oculus_card_header(kind) != 2 then return end if
+    else if exec_anomalous_oculus_card_settings_route(kind) == 0 then return end if
+    exec_anomalous_oculus_tooltip_clear()
+    exec_anomalous_oculus_atom_blur()
+    motion_step = 0
+    selected = index
+    if mode == atom_settings then
+        if exec_anomalous_oculus_card_settings_route(kind) == 2 then
+            exec_anomalous_oculus_inlay_open(atom_page)
+            return
+        end if
+    else
+        exec_anomalous_oculus_palette_query_clear()
+        atom_matches = exec_anomalous_oculus_shortcut_search()
+    end if
+    atom_focus = mode
+end fn
+
+fn exec_anomalous_oculus_atom_activate(action: i64)
+    if action >= atom_meter then
+        if surface != atom_page then return end if
+        if exec_anomalous_oculus_desk_owner_kind() != 1 then return end if
+        exec_anomalous_oculus_card_meter_set(desk, action - atom_meter)
+        return
+    end if
+    if action == atom_toggle then
+        if atom_focus != atom_settings then
+            if surface != atom_page then return end if
+        end if
+        let state = exec_anomalous_oculus_card_settings_toggle(desk, exec_anomalous_oculus_desk_owner_kind())
+        if tutor_guide == tutor_card_settings then tutor_step = tutor_done end if
+        return
+    end if
+    if action == atom_close then
+        if surface == atom_page then exec_anomalous_oculus_inlay_open(0)
+        else exec_anomalous_oculus_atom_blur() end if
+        return
+    end if
+    if surface != 0 then return end if
+    if action < atom_settings then
+        if atom_focus == atom_find then return end if
+        exec_anomalous_oculus_atom_open(action - atom_find, atom_find)
+    else if action < atom_result then exec_anomalous_oculus_atom_open(action - atom_settings, atom_settings)
+    else if atom_focus == atom_find then
+        let row = action - atom_result
+        let index = exec_anomalous_oculus_shortcut_search_slot(atom_matches, row)
+        if index < 0 then return end if
+        if exec_anomalous_oculus_command_rank(exec_anomalous_oculus_shortcut_action(index)) == 0 then return end if
+        exec_anomalous_oculus_inlay_open(action_category_shortcuts)
+        exec_anomalous_oculus_command_invoke(bind_start + index)
+    end if
+end fn
+
+fn exec_anomalous_oculus_atom_input(code: i64, key: i64, mods: i64)
+    if code == 1 then exec_anomalous_oculus_atom_activate(atom_close)
+    else if code == 15 then
+        exec_anomalous_oculus_atom_activate(atom_close)
+        exec_anomalous_oculus_desk_switch()
+    else if exec_anomalous_oculus_shortcut_lookup(key, mods) == action_commands then
+        if mods >= 2 then
+            exec_anomalous_oculus_command_invoke(action_commands)
+            return
+        end if
+        # An unmodified palette shortcut is still text inside a field.
+        if atom_focus == atom_find then exec_anomalous_oculus_atom_type(code, key, mods) end if
+    else if atom_focus == atom_find then
+        if code == 28 then exec_anomalous_oculus_atom_activate(atom_result + atom_row)
+        else if code == 72 then
+            if atom_row > 0 then atom_row = atom_row - 1 end if
+        else if code == 80 then
+            if exec_anomalous_oculus_shortcut_search_slot(atom_matches, atom_row + 1) >= 0 then atom_row = atom_row + 1 end if
+        else exec_anomalous_oculus_atom_type(code, key, mods) end if
+    else if code == 28 then exec_anomalous_oculus_atom_activate(atom_toggle)
+    else if code == 57 then exec_anomalous_oculus_atom_activate(atom_toggle)
+    else if code == 75 then exec_anomalous_oculus_atom_activate(atom_meter + (exec_anomalous_oculus_card_meter(desk) + 2) % 3)
+    else if code == 77 then exec_anomalous_oculus_atom_activate(atom_meter + (exec_anomalous_oculus_card_meter(desk) + 1) % 3) end if
+end fn
+
+fn exec_anomalous_oculus_atom_type(code: i64, key: i64, mods: i64)
+    let size = exec_anomalous_oculus_palette_query_size()
+    if code == 14 then exec_anomalous_oculus_palette_query_edit(8)
+    else if mods <= 1 then exec_anomalous_oculus_palette_query_edit(key) end if
+    if size != exec_anomalous_oculus_palette_query_size() then
+        atom_matches = exec_anomalous_oculus_shortcut_search()
+        atom_row = 0
+    end if
+end fn
+
+fn exec_anomalous_oculus_atom_close_glyph(cx: i64, cy: i64)
+    exec_anomalous_oculus_input_hit_region(cx - 14, cy - 14, 28, 28, atom_close)
+    let mut ink = exec_anomalous_oculus_theme_dim()
+    if hovered == atom_close then ink = exec_anomalous_oculus_theme_accent() end if
+    exec_anomalous_oculus_draw_stroke(cx - 4, cy - 4, cx + 4, cy + 4, ink)
+    exec_anomalous_oculus_draw_stroke(cx + 4, cy - 4, cx - 4, cy + 4, ink)
+end fn
+
+fn exec_anomalous_oculus_atom_controls(index: i64, kind: i64, box: i64)
+    if exec_anomalous_oculus_card_settings_route(kind) == 0 then return end if
+    if pressed == first_grip + index then return end if
+    let x = exec_anomalous_oculus_card_x(box)
+    let y = exec_anomalous_oculus_card_y(box)
+    let w = exec_anomalous_oculus_card_width(box)
+    let mut cx = x + w - 25
+    let mut cy = y + 23
+    let header = exec_anomalous_oculus_card_header(kind)
+    if header == 0 then
+        cx = x + w / 2
+        cy = y + exec_anomalous_oculus_card_height(box) / 2 - exec_anomalous_oculus_card_dial_radius(box) / 2
+    else if exec_anomalous_oculus_card_frame_cut(kind) != 0 then cx = cx - 31 end if
+    if surface == 0 then exec_anomalous_oculus_input_hit_region(cx - 14, cy - 14, 28, 28, atom_settings + index) end if
+    let mut tone = exec_anomalous_oculus_theme_dim()
+    if hovered == atom_settings + index then tone = exec_anomalous_oculus_theme_accent() end if
+    exec_anomalous_oculus_system_glyph(cx, cy, action_settings, tone)
+    if header != 2 then return end if
+    let mut width: i64 = 28
+    if w >= 348 then width = 133 end if
+    let left = cx - 19 - width
+    let top = cy - 13
+    if surface == 0 then exec_anomalous_oculus_input_hit_region(left, top, width, 27, atom_find + index) end if
+    tone = exec_anomalous_oculus_theme_dim()
+    if hovered == atom_find + index then tone = exec_anomalous_oculus_theme_accent() end if
+    if width > 28 then
+        exec_anomalous_oculus_draw_rounded(left, top, width, 27, 6, exec_anomalous_oculus_theme_tint(exec_anomalous_oculus_theme_line_tone(), 12))
+        exec_anomalous_oculus_text_label(left + 30, top + 8, 12, tone, "Find shortcut")
+    end if
+    exec_anomalous_oculus_palette_find_glyph(left + 8, cy - 6, tone)
+end fn
+
+fn exec_anomalous_oculus_atom_preferences(kind: i64, x: i64, y: i64, w: i64, h: i64)
+    let ink = exec_anomalous_oculus_theme_ink()
+    let dim = exec_anomalous_oculus_theme_dim()
+    let accent = exec_anomalous_oculus_theme_accent()
+    let mid = y + h / 2
+    exec_anomalous_oculus_text_tracked(x + 21, y + 19, 11, dim, exec_anomalous_oculus_instrument_name(kind), 85)
+    exec_anomalous_oculus_atom_close_glyph(x + w - 28 - exec_anomalous_oculus_card_frame_cut(kind), y + 24)
+    if kind == 1 then
+        exec_anomalous_oculus_text_label(x + 21, mid - 108, 16, ink, "Dial source")
+        let mut mode: i64 = 0
+        while mode < 3 do
+            let left = x + 16 + 194 * mode
+            let mut title = "Input events"
+            if mode == 1 then title = "Draw commands" end if
+            if mode == 2 then title = "Layers" end if
+            exec_anomalous_oculus_input_hit_region(left, mid - 76, 188, 44, atom_meter + mode)
+            let mut tone = dim
+            if hovered == atom_meter + mode then tone = ink end if
+            if exec_anomalous_oculus_card_meter(desk) == mode then
+                exec_anomalous_oculus_draw_rounded(left, mid - 76, 188, 44, 7, exec_anomalous_oculus_theme_tint(accent, 17))
+                exec_anomalous_oculus_draw_box(left + 8, mid - 34, 172, 2, accent)
+                tone = ink
+            end if
+            exec_anomalous_oculus_text_centred(left + 94, mid - 60, 13, tone, title)
+            mode = mode + 1
+        end while
+        exec_anomalous_oculus_text_label(x + 22, mid + 49, 11, dim, "Left / Right to choose     Enter to toggle ticks     Esc to return")
+        if permission_metrics == 0 then
+            exec_anomalous_oculus_shortcut_button(x + 16, mid + 85, 236, permission_hub, "Frame data off    /    Permissions")
+        else exec_anomalous_oculus_text_label(x + 22, mid + 91, 12, dim, "Frame data uses the last completed scene on this desktop.") end if
+    else exec_anomalous_oculus_text_label(x + 21, mid - 48, 16, ink, "Card settings") end if
+    exec_anomalous_oculus_input_hit_region(x + 16, mid - 10, w - 32, 44, atom_toggle)
+    exec_anomalous_oculus_draw_rounded(x + 16, mid - 10, w - 32, 44, 7, exec_anomalous_oculus_theme_tint(exec_anomalous_oculus_theme_line_tone(), 12))
+    exec_anomalous_oculus_text_label(x + 28, mid + 6, 13, ink, exec_anomalous_oculus_card_settings_title(kind))
+    let on = exec_anomalous_oculus_card_settings_enabled(desk, kind)
+    let mut fill = exec_anomalous_oculus_theme_line_tone()
+    if on != 0 then fill = accent end if
+    exec_anomalous_oculus_draw_rounded(x + w - 65, mid + 2, 36, 20, 10, fill)
+    exec_anomalous_oculus_draw_rounded(x + w - 62 + 16 * on, mid + 5, 14, 14, 7, 0xfffaf8)
+    if kind != 1 then exec_anomalous_oculus_text_label(x + 22, mid + 49, 11, dim, "Enter to toggle    Esc to return") end if
+end fn
+
+fn exec_anomalous_oculus_atom_shortcuts(x: i64, y: i64, w: i64, h: i64)
+    let ink = exec_anomalous_oculus_theme_ink()
+    let dim = exec_anomalous_oculus_theme_dim()
+    let accent = exec_anomalous_oculus_theme_accent()
+    exec_anomalous_oculus_input_hit_region(x, y, w, h, atom_find + selected)
+    exec_anomalous_oculus_palette_find_glyph(x + 20, y + 19, accent)
+    exec_anomalous_oculus_atom_close_glyph(x + w - 26, y + 25)
+    exec_anomalous_oculus_draw_box(x + 16, y + 45, w - 32, 1, accent)
+    let size = exec_anomalous_oculus_palette_query_size()
+    if size == 0 then exec_anomalous_oculus_text_label(x + 46, y + 19, 13, dim, "Find shortcut")
+    else exec_anomalous_oculus_query_tail(x + 46, y + 19, w - 92) end if
+    let mut count: i64 = 0
+    while exec_anomalous_oculus_shortcut_search_slot(atom_matches, count) >= 0 do
+        count = count + 1
+    end while
+    if count == 0 then
+        exec_anomalous_oculus_text_centred(x + w / 2, y + h / 2 - 12, 14, ink, "No matching shortcuts")
+        exec_anomalous_oculus_text_centred(x + w / 2, y + h / 2 + 14, 11, dim, "Try a command or key name")
+        return
+    end if
+    let mut capacity = (h - 98) / 36
+    if capacity > 8 then capacity = 8 end if
+    let mut start: i64 = 0
+    if atom_row >= capacity then start = atom_row - capacity + 1 end if
+    let mut i = start
+    while i < count do
+        if i >= start + capacity then break end if
+        let slot = exec_anomalous_oculus_shortcut_search_slot(atom_matches, i)
+        let action = exec_anomalous_oculus_shortcut_action(slot)
+        let row = y + 57 + (i - start) * 36
+        exec_anomalous_oculus_input_hit_region(x + 13, row, w - 26, 34, atom_result + i)
+        let mut tone = ink
+        if i == atom_row then
+            exec_anomalous_oculus_draw_rounded(x + 13, row, w - 26, 34, 5, exec_anomalous_oculus_theme_tint(accent, 15))
+            exec_anomalous_oculus_draw_box(x + 13, row + 4, 2, 26, accent)
+        end if
+        if hovered == atom_result + i then tone = accent end if
+        let mut font: i64 = 13
+        if w < 318 then font = 10 end if
+        exec_anomalous_oculus_text_label(x + 24, row + 12, font, tone, exec_anomalous_oculus_command_title(action))
+        if exec_anomalous_oculus_shortcut_key(slot) == 0 then
+            exec_anomalous_oculus_text_label(x + w - 72, row + 12, 11, dim, "Unbound")
+        else exec_anomalous_oculus_shortcut_keycap(action, x + w - 23, row + 12) end if
+        i = i + 1
+    end while
+    exec_anomalous_oculus_text_label(x + 22, y + h - 27, 11, dim, "Enter to edit")
+    exec_anomalous_oculus_text_number(x + w - 86, y + h - 27, 11, dim, atom_row + 1)
+    exec_anomalous_oculus_text_label(x + w - 68, y + h - 27, 11, dim, "/")
+    exec_anomalous_oculus_text_number(x + w - 54, y + h - 27, 11, dim, count)
+end fn
+
 fn exec_anomalous_oculus_desk_card_paint(index: i64)
     let box = exec_anomalous_oculus_desk_card_layer(index)
     if box == 0 then return end if
@@ -1511,13 +2257,30 @@ fn exec_anomalous_oculus_desk_card_paint(index: i64)
     let mut tone = exec_anomalous_oculus_theme_rule()
     if index == selected then tone = exec_anomalous_oculus_theme_accent() end if
     exec_anomalous_oculus_instrument_frame(kind, box, tone, 0)
-    exec_anomalous_oculus_instrument_header(x, y, kind)
-    if kind == 0 then exec_anomalous_oculus_instrument_geometry(x, y, w, h)
-    else if kind == 1 then exec_anomalous_oculus_instrument_session(x, y, w, h, events)
-    else if kind == 2 then exec_anomalous_oculus_instrument_pointer(x, y, w, h, px, py)
-    else if kind == 3 then exec_anomalous_oculus_instrument_keyboard(x, y, w, h, last_code) end if
+    if selected == index then
+        if atom_focus == atom_find then
+            exec_anomalous_oculus_atom_shortcuts(x, y, w, h)
+            return
+        end if
+        if atom_focus == atom_settings then
+            exec_anomalous_oculus_atom_preferences(kind, x, y, w, h)
+            return
+        end if
+    end if
+    if exec_anomalous_oculus_card_header(kind) != 0 then exec_anomalous_oculus_instrument_header(x, y, kind) end if
+    if kind == 0 then exec_anomalous_oculus_instrument_geometry(x, y, w, h, desk)
+    else if kind == 1 then
+        let mode = exec_anomalous_oculus_card_meter(desk)
+        let mut sample: i64 = -1
+        if mode != 0 then
+            if permission_metrics == 1 then sample = exec_anomalous_vessel_workspace_display_word(41 + mode) end if
+        end if
+        exec_anomalous_oculus_instrument_session(x, y, w, h, events, desk, sample)
+    else if kind == 2 then exec_anomalous_oculus_instrument_pointer(x, y, w, h, px, py, desk)
+    else if kind == 3 then exec_anomalous_oculus_instrument_keyboard(x, y, w, h, last_code, desk) end if
+    exec_anomalous_oculus_atom_controls(index, kind, box)
     if motion_step != 0 then return end if
-    if exec_anomalous_oculus_desk_free() == 1 then exec_anomalous_oculus_desk_card_grip(index, x, y, w, h) end if
+    if exec_anomalous_oculus_desk_free() == 1 then exec_anomalous_oculus_desk_card_grip(index, kind, box) end if
 end fn
 
 # The guest exposes the routes it really consumes. Selecting a route
@@ -1567,20 +2330,28 @@ fn exec_anomalous_oculus_wiring_route(index: i64, kind: i64)
         exec_anomalous_oculus_command_title(workspace_tab + desk))
 end fn
 
-fn exec_anomalous_oculus_desk_card_grip(index: i64, x: i64, y: i64, w: i64, h: i64)
+fn exec_anomalous_oculus_desk_card_grip(index: i64, kind: i64, box: i64)
     if surface != 0 then return end if
-    let right = x + w
-    let bottom = y + h
+    let region = exec_anomalous_oculus_card_grip_box(kind, box)
+    let right = exec_anomalous_oculus_card_x(region) + card_grip
+    let bottom = exec_anomalous_oculus_card_y(region) + card_grip
     let grip = first_grip + index
     exec_anomalous_oculus_input_hit_region(right - card_grip, bottom - card_grip, card_grip, card_grip, grip)
     let mut ink = exec_anomalous_oculus_theme_dim()
     if hovered == grip then ink = exec_anomalous_oculus_theme_accent() end if
     if pressed == grip then
         ink = exec_anomalous_oculus_theme_accent()
-        # Size readout stays opposite the grip, even at the minimum size.
-        exec_anomalous_oculus_text_number(right - 92, y + 19, 11, exec_anomalous_oculus_theme_ink(), w)
-        exec_anomalous_oculus_text_label(right - 63, y + 19, 11, exec_anomalous_oculus_theme_dim(), "x")
-        exec_anomalous_oculus_text_number(right - 50, y + 19, 11, exec_anomalous_oculus_theme_ink(), h)
+        let w = exec_anomalous_oculus_card_width(box)
+        let h = exec_anomalous_oculus_card_height(box)
+        let mut edge = right
+        let mut top = exec_anomalous_oculus_card_y(box) + 19
+        if exec_anomalous_oculus_card_header(kind) == 0 then
+            edge = exec_anomalous_oculus_card_x(box) + w / 2 + 67
+            top = exec_anomalous_oculus_card_y(box) + h / 2 - exec_anomalous_oculus_card_dial_radius(box) + 35
+        end if
+        exec_anomalous_oculus_text_number(edge - 92, top, 11, exec_anomalous_oculus_theme_ink(), w)
+        exec_anomalous_oculus_text_label(edge - 63, top, 11, exec_anomalous_oculus_theme_dim(), "x")
+        exec_anomalous_oculus_text_number(edge - 50, top, 11, exec_anomalous_oculus_theme_ink(), h)
     end if
     exec_anomalous_oculus_draw_stroke(right - 18, bottom - 7, right - 7, bottom - 18, ink)
     exec_anomalous_oculus_draw_stroke(right - 12, bottom - 7, right - 7, bottom - 12, ink)
@@ -1648,6 +2419,11 @@ fn exec_anomalous_oculus_shortcut_chord(symbol: i64, mods: i64, right: i64, y: i
 end fn
 
 fn exec_anomalous_oculus_shortcut_keycap(action: i64, right: i64, y: i64)
+    if action == tutor_library then
+        exec_anomalous_oculus_draw_border(right - 24, y - 5, 24, 18, exec_anomalous_oculus_theme_rule())
+        exec_anomalous_oculus_text_label(right - 18, y, 11, exec_anomalous_oculus_theme_ink(), "F1")
+        return
+    end if
     if action == explore_unibar then
         exec_anomalous_oculus_draw_border(right - 18, y - 5, 18, 18, exec_anomalous_oculus_theme_rule())
         exec_anomalous_oculus_text_label(right - 11, y, 11, exec_anomalous_oculus_theme_ink(), "/")
@@ -1749,7 +2525,15 @@ end fn
 
 # Keep each system action recognizable across the bar and the drawer.
 fn exec_anomalous_oculus_system_glyph(x: i64, y: i64, action: i64, c: i64)
-    if action == wiring_layer then
+    if action == permission_hub then
+        exec_anomalous_oculus_draw_stroke(x - 6, y - 5, x, y - 7, c)
+        exec_anomalous_oculus_draw_stroke(x, y - 7, x + 6, y - 5, c)
+        exec_anomalous_oculus_draw_stroke(x - 6, y - 5, x - 5, y + 3, c)
+        exec_anomalous_oculus_draw_stroke(x + 6, y - 5, x + 5, y + 3, c)
+        exec_anomalous_oculus_draw_stroke(x - 5, y + 3, x, y + 7, c)
+        exec_anomalous_oculus_draw_stroke(x, y + 7, x + 5, y + 3, c)
+        exec_anomalous_oculus_draw_box(x - 1, y - 2, 2, 4, c)
+    else if action == wiring_layer then
         exec_anomalous_oculus_draw_border(x - 7, y - 5, 5, 5, c)
         exec_anomalous_oculus_draw_border(x + 3, y + 1, 5, 5, c)
         exec_anomalous_oculus_draw_box(x - 2, y - 3, 3, 1, c)
@@ -1759,6 +2543,10 @@ fn exec_anomalous_oculus_system_glyph(x: i64, y: i64, action: i64, c: i64)
         exec_anomalous_oculus_draw_border(x - 6, y - 5, 8, 8, c)
         exec_anomalous_oculus_draw_rounded(x - 1, y - 1, 8, 8, 4, c)
         exec_anomalous_oculus_draw_rounded(x, y, 6, 6, 3, exec_anomalous_oculus_theme_field())
+    else if action == action_category_display then
+        exec_anomalous_oculus_draw_border(x - 8, y - 6, 16, 11, c)
+        exec_anomalous_oculus_draw_box(x - 1, y + 5, 2, 2, c)
+        exec_anomalous_oculus_draw_box(x - 4, y + 7, 8, 1, c)
     else if action == action_category_shortcuts then
         exec_anomalous_oculus_draw_border(x - 7, y - 5, 15, 11, c)
         exec_anomalous_oculus_draw_box(x - 4, y - 2, 2, 2, c)
@@ -2093,6 +2881,14 @@ fn exec_anomalous_oculus_unibar_paint()
             left + 46, 11, 13, tone, exec_anomalous_oculus_command_title(workspace_tab + i))
         i = i + 1
     end while
+    if parked_page != 0 then
+        exec_anomalous_oculus_draw_rounded(615, 6, 54, 21, 5, exec_anomalous_oculus_theme_tint(exec_anomalous_oculus_theme_accent(), 14))
+        exec_anomalous_oculus_text_centred(642, 12, 11, exec_anomalous_oculus_theme_ink(), "View 2")
+        exec_anomalous_oculus_input_hit_region(615, 6, 54, 21, dismiss)
+    end if
+    exec_anomalous_oculus_unibar_tool(683, permission_hub)
+    exec_anomalous_oculus_tooltip_bar_key(tutor_library, 700, 26)
+    exec_anomalous_oculus_tutor_book(713, 16)
     let offset = 26 * exec_anomalous_oculus_drawer_folded()
     exec_anomalous_oculus_unibar_key(770 - offset, 4, 59, 24, desktop_layer)
     exec_anomalous_oculus_unibar_key(830 - offset, 4, 52, 24, wiring_layer)
@@ -2578,7 +3374,21 @@ fn exec_anomalous_oculus_palette_emit(mask: i64)
 end fn
 
 fn exec_anomalous_oculus_palette_query_paint(x: i64, y: i64)
-    let mut i: i64 = 0
+    exec_anomalous_oculus_query_tail(x, y, 364)
+end fn
+
+fn exec_anomalous_oculus_query_tail(x: i64, y: i64, width: i64)
+    let mut i = exec_anomalous_oculus_palette_query_size()
+    let mut used: i64 = 0
+    while i > 0 do
+        let mut symbol = exec_anomalous_oculus_palette_query_char(i - 1)
+        if symbol >= 65 then
+            if symbol <= 90 then symbol = symbol + 32 end if
+        end if
+        used = used + exec_anomalous_oculus_text_advance(symbol, 13)
+        if used > (width - 3) * 64 then break end if
+        i = i - 1
+    end while
     let mut pen: i64 = 32
     while i < exec_anomalous_oculus_palette_query_size() do
         let mut key = exec_anomalous_oculus_palette_query_char(i)
@@ -2619,6 +3429,10 @@ fn exec_anomalous_oculus_palette_paint()
     # without using the sign bit of a catalogue mask.
     let tune_rank = exec_anomalous_oculus_palette_rank(canvas_tune)
     if tune_rank != 0 then count = count + 1 end if
+    let hub_rank = exec_anomalous_oculus_palette_rank(permission_hub)
+    let tutor_rank = exec_anomalous_oculus_palette_rank(tutor_library)
+    if hub_rank != 0 then count = count + 1 end if
+    if tutor_rank != 0 then count = count + 1 end if
     let mut rows = count - choice / palette_rows * palette_rows
     if rows > palette_rows then rows = palette_rows end if
     if rows <= 0 then rows = 2 end if
@@ -2645,10 +3459,16 @@ fn exec_anomalous_oculus_palette_paint()
     exec_anomalous_oculus_palette_tab(palette_keys, 699, 60, "Keys")
     exec_anomalous_oculus_palette_emit(exact)
     if tune_rank == 1 then exec_anomalous_oculus_inlay_row(canvas_tune) end if
+    if hub_rank == 1 then exec_anomalous_oculus_inlay_row(permission_hub) end if
+    if tutor_rank == 1 then exec_anomalous_oculus_inlay_row(tutor_library) end if
     exec_anomalous_oculus_palette_emit(prefix)
     if tune_rank == 2 then exec_anomalous_oculus_inlay_row(canvas_tune) end if
+    if hub_rank == 2 then exec_anomalous_oculus_inlay_row(permission_hub) end if
+    if tutor_rank == 2 then exec_anomalous_oculus_inlay_row(tutor_library) end if
     exec_anomalous_oculus_palette_emit(other)
     if tune_rank == 3 then exec_anomalous_oculus_inlay_row(canvas_tune) end if
+    if hub_rank == 3 then exec_anomalous_oculus_inlay_row(permission_hub) end if
+    if tutor_rank == 3 then exec_anomalous_oculus_inlay_row(tutor_library) end if
     if choices == 0 then
         exec_anomalous_oculus_text_centred(512, 202, 15, exec_anomalous_oculus_theme_ink(), "No matches")
         exec_anomalous_oculus_text_centred(512, 230, 12, exec_anomalous_oculus_theme_dim(), "Change the search or press / to switch scope.")
@@ -3214,12 +4034,15 @@ fn exec_anomalous_oculus_reactor_form_paint()
         exec_anomalous_oculus_text_centred(913, 326, 13, ink, "Remove  (Y)")
         return
     end if
+    if tutor_target == tutor_name then tutor_box = exec_anomalous_oculus_card_bounds(676, 207, 312, 46) end if
     exec_anomalous_oculus_draw_border(676, 207, 312, 46, accent)
     if exec_anomalous_oculus_palette_query_size() == 0 then
         exec_anomalous_oculus_text_label(690, 223, 13, dim, "Name this view")
     else exec_anomalous_oculus_palette_query_paint(690, 223) end if
     if reactor_conflict == 1 then
         exec_anomalous_oculus_text_label(676, 265, 12, accent, "This name is already in use")
+    else if reactor_conflict == 4 then
+        exec_anomalous_oculus_text_label(676, 265, 12, accent, "Edits blocked in Permissions")
     else if reactor_conflict == 2 then
         exec_anomalous_oculus_text_label(676, 265, 12, accent, "View could not be saved")
     else exec_anomalous_oculus_text_label(676, 265, 12, dim, "Up to 20 letters, digits and spaces") end if
@@ -3286,6 +4109,7 @@ fn exec_anomalous_oculus_reactor_paint()
     exec_anomalous_oculus_draw_box(reactor_left, 33, 386, 735, exec_anomalous_oculus_theme_field())
     exec_anomalous_oculus_draw_box(reactor_left, 33, 1, 735, line)
     exec_anomalous_oculus_system_glyph(676, 72, action_reactor, accent)
+    exec_anomalous_oculus_tutor_book(934, 72)
     exec_anomalous_oculus_text_tracked(701, 61, 19, ink, "REACTOR", 155)
     exec_anomalous_oculus_input_hit_region(955, 51, 44, 42, dismiss)
     exec_anomalous_oculus_draw_stroke(972, 67, 982, 77, dim)
@@ -3362,6 +4186,14 @@ fn exec_anomalous_oculus_inlay_paint()
     hovered_origin = -1
     choices = 0
     chosen = 0
+    if surface == permission_hub then
+        exec_anomalous_oculus_permission_paint()
+        return
+    end if
+    if surface == tutor_library then
+        exec_anomalous_oculus_tutor_library_paint()
+        return
+    end if
     if surface == action_reactor then
         exec_anomalous_oculus_reactor_paint()
         return
@@ -3381,14 +4213,23 @@ fn exec_anomalous_oculus_inlay_paint()
     exec_anomalous_oculus_draw_box(0, 33, 1024, 735, exec_anomalous_oculus_theme_field())
     exec_anomalous_oculus_draw_layer(0, 33, 1024, 735, 255)
     exec_anomalous_oculus_input_hit_region(185, 60, 654, 665, 0)
+    if surface == atom_page then
+        exec_anomalous_oculus_atom_preferences(exec_anomalous_oculus_desk_owner_kind(), 205, 175, 614, 384)
+        return
+    end if
     let heading = exec_anomalous_oculus_inlay_heading()
-    exec_anomalous_oculus_text_tracked(224, 83, 26, exec_anomalous_oculus_theme_ink(), heading, 200)
+    let mut heading_size: i64 = 26
+    if surface == action_category_shortcuts then heading_size = 24 end if
+    exec_anomalous_oculus_text_tracked(224, 83, heading_size, exec_anomalous_oculus_theme_ink(), heading, 200)
     let owner_x = 237 + exec_anomalous_oculus_text_measure(heading, 26, 200)
     if owner_x < 510 then
         exec_anomalous_oculus_text_label(owner_x, 94, 11, exec_anomalous_oculus_theme_dim(),
             exec_anomalous_oculus_command_title(first_atom + exec_anomalous_oculus_desk_owner_kind()))
     end if
-    if exec_anomalous_oculus_settings_page(surface) == 1 then exec_anomalous_oculus_settings_find() end if
+    if exec_anomalous_oculus_settings_page(surface) == 1 then
+        exec_anomalous_oculus_settings_find()
+        if editing == 0 then exec_anomalous_oculus_tutor_book(570, 95) end if
+    end if
     exec_anomalous_oculus_input_hit_region(778, 80, 30, 30, dismiss)
     exec_anomalous_oculus_draw_stroke(789, 91, 797, 99, exec_anomalous_oculus_theme_dim())
     exec_anomalous_oculus_draw_stroke(789, 99, 797, 91, exec_anomalous_oculus_theme_dim())
@@ -3404,14 +4245,15 @@ fn exec_anomalous_oculus_inlay_paint()
         exec_anomalous_oculus_inlay_row(action_category_shortcuts)
         exec_anomalous_oculus_inlay_row(action_category_display)
         exec_anomalous_oculus_inlay_row(drawer_settings)
-        exec_anomalous_oculus_text_tracked(224, 471, 10, exec_anomalous_oculus_theme_dim(), "CURRENT SESSION", 105)
-        exec_anomalous_oculus_text_label(224, 502, 13, exec_anomalous_oculus_theme_ink(), "1024 x 768")
-        exec_anomalous_oculus_text_label(528, 502, 13, exec_anomalous_oculus_theme_ink(), exec_anomalous_oculus_command_title(explore_unibar))
-        exec_anomalous_oculus_shortcut_keycap(explore_unibar, 798, 503)
-        exec_anomalous_oculus_text_label(528, 527, 11, exec_anomalous_oculus_theme_dim(), "Left or Right to browse, Tab for more")
+        exec_anomalous_oculus_inlay_row(permission_hub)
+        exec_anomalous_oculus_text_tracked(224, 501, 10, exec_anomalous_oculus_theme_dim(), "CURRENT SESSION", 105)
+        exec_anomalous_oculus_text_label(224, 532, 13, exec_anomalous_oculus_theme_ink(), "1024 x 768")
+        exec_anomalous_oculus_text_label(528, 532, 13, exec_anomalous_oculus_theme_ink(), exec_anomalous_oculus_command_title(explore_unibar))
+        exec_anomalous_oculus_shortcut_keycap(explore_unibar, 798, 533)
+        exec_anomalous_oculus_text_label(528, 557, 11, exec_anomalous_oculus_theme_dim(), "Left or Right to browse, Tab for more")
         if exec_anomalous_oculus_theme_light(
-            ) == 0 then exec_anomalous_oculus_text_label(224, 527, 11, exec_anomalous_oculus_theme_dim(), "Dark theme")
-        else exec_anomalous_oculus_text_label(224, 527, 11, exec_anomalous_oculus_theme_dim(), "Light theme") end if
+            ) == 0 then exec_anomalous_oculus_text_label(224, 557, 11, exec_anomalous_oculus_theme_dim(), "Dark theme")
+        else exec_anomalous_oculus_text_label(224, 557, 11, exec_anomalous_oculus_theme_dim(), "Light theme") end if
     else if surface == drawer_settings then exec_anomalous_oculus_drawer_settings_paint()
     else if surface == action_category_shortcuts then
         exec_anomalous_oculus_text_tracked(224, 145, 10, exec_anomalous_oculus_theme_dim(), "COMMAND", 105)
@@ -3563,6 +4405,9 @@ fn exec_anomalous_oculus_surface_cursor()
 end fn
 
 fn exec_anomalous_oculus_surface_paint()
+    tutor_box = 0
+    tutor_target = exec_anomalous_oculus_tutor_target()
+    if tutor_target == 0 then tutor_guide = 0 end if
     hovered = 0
     if surface == canvas_tune then exec_anomalous_oculus_tide_paint()
     else
@@ -3573,6 +4418,7 @@ fn exec_anomalous_oculus_surface_paint()
         if surface != 0 then exec_anomalous_oculus_inlay_paint() end if
         exec_anomalous_oculus_unibar_paint()
     end if
+    exec_anomalous_oculus_tutor_tip()
     exec_anomalous_oculus_canvas_falloff()
     exec_anomalous_oculus_surface_cursor()
     let done = exec_anomalous_vessel_workspace_present()
@@ -3616,6 +4462,7 @@ fn exec_anomalous_oculus_input_pointer_event(raw: i64)
     end if
     if refresh != 0 then exec_anomalous_oculus_surface_frame() end if
     if next == 1 then
+        if hovered < atom_find then exec_anomalous_oculus_atom_blur() end if
         if exec_anomalous_oculus_tooltip_contains(px, py) == 0 then
             exec_anomalous_oculus_tooltip_clear()
             if hovered == 0 then
@@ -3760,6 +4607,8 @@ fn main() -> i64
             events = events + 1
             if event < 0 then
                 holding = 0
+                tutor_guide = 0
+                parked_page = 0
                 last_code = 0
                 exec_anomalous_oculus_inlay_open(0)
             else if event >= 1000000 then
@@ -3767,6 +4616,9 @@ fn main() -> i64
             else
                 last_code = event
                 exec_anomalous_oculus_input_keyboard(event)
+            end if
+            if parked_page != 0 then
+                if exec_anomalous_oculus_system_owner(surface) != exec_anomalous_oculus_system_owner(parked_page) then parked_page = 0 end if
             end if
             if old_desk == desk then exec_anomalous_oculus_desks_profile_stage(before, previous_right) end if
             if event < 0 then motion_step = 0

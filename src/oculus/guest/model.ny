@@ -106,6 +106,8 @@ pub fn exec_anomalous_oculus_tide_step(phase: i64, delta: i64) -> i64
 end fn
 
 pub fn exec_anomalous_oculus_command_title(action: i64) -> text
+    if action == permission_hub then return "Permissions" end if
+    if action == tutor_library then return "Tutor" end if
     if action == atoma_status then return exec_anomalous_vessels_atoma_name() end if
     if action == explore_unibar then return "Explore UNIBAR" end if
     if action == history_undo then return "Undo" end if
@@ -420,6 +422,7 @@ pub fn exec_anomalous_oculus_palette_query_size() -> i64
 end fn
 
 pub fn exec_anomalous_oculus_palette_settings_action(action: i64) -> i64
+    if action == permission_hub then return 1 end if
     if action >= action_category_appearance then
         if action <= action_theme then return 1 end if
     end if
@@ -434,6 +437,8 @@ pub fn exec_anomalous_oculus_palette_settings_action(action: i64) -> i64
 end fn
 
 fn exec_anomalous_oculus_palette_keywords(action: i64) -> text
+    if action == permission_hub then return "privacy grants workflow agent policy data access frame usage meter" end if
+    if action == tutor_library then return "help guide documentation tutorial" end if
     if action == atoma_status then return "agent connection" end if
     if action == action_category_display then return "screen resolution refresh output monitor adapter edid" end if
     if action == action_category_shortcuts then return "hotkeys bindings remap keys" end if
@@ -714,6 +719,33 @@ fn exec_anomalous_oculus_palette_key_filter(size: i64) -> i64
     return key
 end fn
 
+# A header query can only select a binding, never execute the command.
+# Pack the thirteen one-based slots in rank order. The low nibble is
+# the best match and a zero terminates the list, including an empty one.
+pub fn exec_anomalous_oculus_shortcut_search() -> i64
+    let mut slots: i64 = 0
+    let mut shift: i64 = 0
+    let mut rank: i64 = 1
+    while rank <= 3 do
+        let mut index: i64 = 0
+        while index < binding_count do
+            if exec_anomalous_oculus_command_rank(exec_anomalous_oculus_shortcut_action(index)) == rank then
+                slots = slots + ((index + 1) << shift)
+                shift = shift + 4
+            end if
+            index = index + 1
+        end while
+        rank = rank + 1
+    end while
+    return slots
+end fn
+
+pub fn exec_anomalous_oculus_shortcut_search_slot(slots: i64, row: i64) -> i64
+    if row < 0 then return -1 end if
+    if row >= binding_count then return -1 end if
+    return ((slots >> (row * 4)) & 15) - 1
+end fn
+
 # Stable ranks follow Dimension. Zero excludes a row.
 pub fn exec_anomalous_oculus_command_rank(action: i64) -> i64
     let mut size = length
@@ -764,6 +796,8 @@ pub fn exec_anomalous_oculus_command_category(action: i64) -> text
     if exec_anomalous_oculus_palette_settings_action(action) == 1 then return "SETTINGS" end if
     if action == action_settings then return "SYSTEM" end if
     if action == action_commands then return "SYSTEM" end if
+    if action == permission_hub then return "SYSTEM" end if
+    if action == tutor_library then return "SYSTEM" end if
     if action == atoma_status then return "SYSTEM" end if
     if action <= action_collapse then return "ARRANGEMENT" end if
     if action == history_undo then return "ARRANGEMENT" end if
@@ -781,6 +815,8 @@ pub fn exec_anomalous_oculus_command_category(action: i64) -> text
 end fn
 
 pub fn exec_anomalous_oculus_command_detail(action: i64) -> text
+    if action == permission_hub then return "Review access to data, workflows and agents." end if
+    if action == tutor_library then return "Find a guide for this desktop." end if
     if action == atoma_status then return "Check the default agent's connection." end if
     if action == action_commands then return "Search the commands on this desk." end if
     if action == explore_unibar then return "Left or Right to browse, Tab for the related action." end if
@@ -828,4 +864,77 @@ pub fn exec_anomalous_oculus_command_detail(action: i64) -> text
     if action == first_atom + 2 then return "Track the pointer across the surface." end if
     if action == last_atom then return "Inspect the last make code and modifiers." end if
     return ""
+end fn
+
+# Stable IDs are also the offset from F1 in the host's guide launcher.
+# Aliases and step text are data only. Navigation stays with the desktop.
+pub const permission_hub: i64 = 170
+pub const tutor_card_settings: i64 = 1
+pub const tutor_display: i64 = 2
+pub const tutor_shortcuts: i64 = 3
+pub const tutor_workbench: i64 = 4
+pub const tutor_count: i64 = 4
+pub const tutor_done: i64 = 9
+pub const tutor_library: i64 = 160
+pub const tutor_stop: i64 = tutor_library + tutor_count + 1
+pub const tutor_name: i64 = tutor_stop + 1
+
+pub fn exec_anomalous_oculus_tutor_title(id: i64) -> text
+    if id == tutor_card_settings then return "Configure a card" end if
+    if id == tutor_display then return "Check the display renderer" end if
+    if id == tutor_shortcuts then return "Change a shortcut" end if
+    if id == tutor_workbench then return "Save a workbench" end if
+    return ""
+end fn
+
+pub fn exec_anomalous_oculus_tutor_icon(id: i64) -> i64
+    if id == tutor_display then return action_category_display end if
+    if id == tutor_shortcuts then return action_category_shortcuts end if
+    if id == tutor_workbench then return desk_list end if
+    return action_settings
+end fn
+
+pub fn exec_anomalous_oculus_tutor_summary(id: i64) -> text
+    if id == tutor_card_settings then return "Change a setting on the selected atom." end if
+    if id == tutor_display then return "See which hardware is drawing this desktop." end if
+    if id == tutor_shortcuts then return "Choose a command and record a different chord." end if
+    if id == tutor_workbench then return "Name this layout or update the current project." end if
+    return ""
+end fn
+
+pub fn exec_anomalous_oculus_tutor_steps(id: i64) -> i64
+    if id == tutor_shortcuts then return 3 end if
+    if id == tutor_display then return 1 end if
+    return 2
+end fn
+
+pub fn exec_anomalous_oculus_tutor_matches(id: i64) -> i64
+    if id < 1 then return 0 end if
+    if id > tutor_count then return 0 end if
+    let mut words = "how do i edit configure card settings widget atom options"
+    if id == tutor_display then words = "how do i see gpu radeon graphics driver screen display settings"
+    else if id == tutor_shortcuts then words = "how do i edit remap keyboard keys hotkey binding settings"
+    else if id == tutor_workbench then words = "how do i create a new view project desk save layout" end if
+    return exec_anomalous_oculus_reactor_match(exec_anomalous_oculus_tutor_title(id), exec_anomalous_oculus_tutor_summary(id), words)
+end fn
+
+pub fn exec_anomalous_oculus_tutor_instruction(id: i64, step: i64) -> text
+    if id == tutor_display then
+        if step == tutor_done then return "Display shows your active renderer." end if
+        return "Open Display to see the current path."
+    end if
+    if id == tutor_shortcuts then
+        if step == tutor_done then return "Your shortcut has changed." end if
+        if step == 2 then return "Press a new key combination." end if
+        if step == 1 then return "Select a command to change." end if
+        return "Open Keyboard shortcuts."
+    end if
+    if id == tutor_workbench then
+        if step == tutor_done then return "The project layout is saved." end if
+        if step == 1 then return "Enter a name and press Enter." end if
+        return "Open the workbench editor."
+    end if
+    if step == tutor_done then return "Your card setting has changed." end if
+    if step == 1 then return "Toggle this option to try it." end if
+    return "Open settings on the selected card."
 end fn

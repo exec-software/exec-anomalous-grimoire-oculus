@@ -47,12 +47,17 @@ desk shows the pointer and last keyboard make code. Session counts events
 delivered to the presenter after motion coalescing. The UNIBAR names the
 selected instrument. Hover over a tool to see its name and current binding.
 The 33-pixel UNIBAR groups Home, history, Snap and the four arrangement
-tools on the left. Desk tabs sit in the middle. Desktop, Wiring, Activity,
+tools on the left. Desk tabs sit in the middle. Permissions, Tutor, Desktop, Wiring, Activity,
 Desks, the command palette, Reactor and Settings are on the right.
 
 | Guest control | Action |
 | --- | --- |
 | / | Explore the UNIBAR. Left and Right browse controls, Tab chooses a related action, Enter runs it and Escape dismisses. |
+| **Shield** or P on the desk | Review frame data, saved workbench edits, the agent and desktop settings. |
+| **Book** or F1 | Find an interactive guide. Escape dismisses the tip before closing its page. |
+| Ctrl+comma | Open the selected instrument’s settings. |
+| Ctrl+F in Keyboard | Search live bindings. Enter opens the selected command for remapping. |
+| Alt+S with Settings open | Open a second Settings view. Escape or **View 2** returns to the original page and row. |
 | Tab or a desk tab | Switch between independent compositions. |
 | Click or drag a loose card | Select or move it. Escape or switching desks cancels a drag. |
 | Lower-right grip | Drag to resize a free card. The opposite corner stays put. The header shows the proposed size in pixels until release. |
@@ -110,6 +115,27 @@ drag or name edit, clears search or closes the inlay.
 - Use **Desks** to switch tabs and see which cards each one contains.
   **Surfaces** opens Wiring, Activity or Canvas. Type `desk input`,
   `input pointer` or `wiring` to go directly to a matching row.
+
+### Try a live instrument
+
+Open the gear on Geometry to switch its map dots off. Pointer has a
+similar in-card grid control. Keyboard's modifier preference and Session's
+dial settings take over the Uniscreen. Escape returns to the same layout.
+Each desk keeps its own choices until the presenter exits.
+
+Open the **shield → Data access** and press **Y**. Select Session and press
+**Ctrl+comma**. Use Left or Right to choose **Draw commands** or **Layers**,
+then Escape. The dial shows the previous completed frame's count, limit and
+percentage. Select **N** under Data access to hide both readings. Under
+**Workflow actions**, **N** blocks creating, replacing and deleting saved
+workbenches. Existing views still open. These controls govern this presenter
+only. A user-assigned binding takes precedence over contextual keys.
+
+Choose the **book** in the UNIBAR, Reactor or Settings. Search for a task
+and press Enter or click a result. **F2** guides card settings, **F3** opens
+the Display guide, **F4** guides a shortcut change and **F5** guides saving
+a workbench. Each [guide](docs/adr/0015-atom-surfaces-and-tutor.md) follows
+the visible control. Choosing a guide leaves the action to you.
 
 [Pointer's frame](docs/adr/0013-share-instrument-frame-spans.md) leaves
 the upper right and lower left open. Click through a cut corner to reach
@@ -337,6 +363,17 @@ to that live arrangement.
 | Backtick | Open a read-only Terminal. Try `shapes`, `inspect atom-2`, `cards`, `desk` or `clear`. No host commands run. |
 | Escape | Dismiss the active inlay, go back in the Reactor or cancel a drag. |
 | T or Q | Toggle theme or exit while the desk has focus. |
+
+The **shield** opens Permissions in Settings. **P** still opens Monitor's
+explicit consent sheet. Monitor can supply live, aggregate Linux CPU and
+memory data to several card instances while access is granted. Each has
+its own wiring identity. See [Connect two packages](#connect-two-packages).
+
+Opening Activity, Terminal or Settings again focuses the current inlay.
+[Hold Alt](docs/adr/0016-focus-hosted-system-inlays.md) on the icon, on an
+unassigned variant of its launch key, or with Enter on a palette launch
+to request a second view. Escape restores the primary. Access and Storage
+remain single.
 
 The two shipped presets leave space for two personal desks in the preview.
 The kit itself has no four-tab limit. Name entry accepts ASCII letters,

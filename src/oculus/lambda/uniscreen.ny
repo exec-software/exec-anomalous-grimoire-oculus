@@ -51,11 +51,36 @@ pub struct Press
     revision: i32
     action: text
     in_bar: bool
+    alternate: bool
     grab: i32
     preview: i32
 end struct
 
+# Store only the local view state. Rebuild catalogue rows and shape
+# metadata on focus. A hidden view never owns authority or capture.
+pub struct inlay_draft
+    panel: text
+    entry: text
+    reply: text
+    inspecting: text
+    category: text
+    query: text
+    selected: text
+end struct
+
+fn exec_anomalous_oculus_inlay_empty() -> inlay_draft
+    return inlay_draft { panel: "", entry: "", reply: "", inspecting: "",
+        category: "", query: "", selected: "" }
+end fn
+
+fn exec_anomalous_oculus_inlay_slots() -> array<inlay_draft>
+    return [exec_anomalous_oculus_inlay_empty(), exec_anomalous_oculus_inlay_empty(),
+            exec_anomalous_oculus_inlay_empty()]
+end fn
+
 pub struct Uniscreen
+    primaries: array<inlay_draft>
+    alternate: i64
     tools: tool_state
     cleanup: cleanup_panel
     cleanup_intent: text
@@ -89,7 +114,7 @@ pub struct Uniscreen
 end struct
 
 fn idle_press() -> Press
-    return Press { id: "", generation: -1, revision: -1, action: "", in_bar: false, grab: 0, preview: 0 }
+    return Press { id: "", generation: -1, revision: -1, action: "", in_bar: false, alternate: false, grab: 0, preview: 0 }
 end fn
 
 pub fn current_book(screen: Uniscreen) -> Workbench
@@ -167,7 +192,8 @@ end fn
 pub fn new_screen() -> Uniscreen
     let books: array<Workbench> = []
     let bindings: array<desk_binding> = []
-    let screen = Uniscreen { tools: fresh_tools(), cleanup: cleanup_new(), cleanup_intent: "", bindings: bindings,
+    let screen = Uniscreen { primaries: exec_anomalous_oculus_inlay_slots(), alternate: -1,
+        tools: fresh_tools(), cleanup: cleanup_new(), cleanup_intent: "", bindings: bindings,
         output_name: "Output 1", refresh_millihz: 0,
         canvas: new_canvas(), tip: no_tip(), inspecting: "", metrics: new_metrics(false), access: new_access(false),
         signal: false, compatible: false, feed: new_monitor(), ms: 0, strip: empty_strip(), books: books,
@@ -346,7 +372,15 @@ fn leave_storage(s: Uniscreen)
     end if
 end fn
 
+# Hard cancellation also retires hidden drafts on a desk change,
+# package replacement or provider suspension.
 pub fn screen_cancel(screen: Uniscreen)
+    screen.primaries = exec_anomalous_oculus_inlay_slots()
+    screen.alternate = -1
+    exec_anomalous_oculus_inlay_clear(screen)
+end fn
+
+fn exec_anomalous_oculus_inlay_clear(screen: Uniscreen)
     leave_storage(screen)
     screen.tools = fresh_tools()
     screen.tip = no_tip()
@@ -414,9 +448,11 @@ fn bar_state(s: Uniscreen) -> BarState
     let mut layer = "desktop"
     if book.lens.visible then layer = "wiring" end if
     let frame = describe_unibar(s.strip, s.drawer, layer).unwrap()
+    let mut panel = s.panel
+    if s.access.visible or (s.panel == "settings" and s.tools.category == "access") then panel = "permissions" end if
     return BarState { width: s.width, height: s.height, mode: book.stage.mode,
         held: book.stage.held, undo: can_replay(book.history, true), redo: can_replay(book.history, false),
-        snap: book.snap, frame: frame, count: card_count(book.desk.page), panel: s.panel,
+        snap: book.snap, frame: frame, count: card_count(book.desk.page), panel: panel,
         reactor: book.ui.menu.visible }
 end fn
 
@@ -495,6 +531,48 @@ fn port_key(id: text, title: text, x: i32, y: i32, span: i32) -> Control
     return c
 end fn
 
+# These totals describe recorded decisions on this desk, never standing
+# permission for an agent. The two bounded ledgers can discard old entries.
+fn exec_anomalous_oculus_permissions_agent_count(policy: Policy) -> i32
+    let mut i: i32 = 0
+    let mut count: i32 = 0
+    while i < ledger_length(policy)
+        if value_at(policy.seen_actor_kind, i) == actor_agent then count = count + 1 end if
+        i = i + 1
+    end while
+    return count
+end fn
+
+fn exec_anomalous_oculus_permissions_agents(book: Workbench) -> text
+    let count = exec_anomalous_oculus_permissions_agent_count(book.desk.policy)
+        + exec_anomalous_oculus_permissions_agent_count(book.wires.policy)
+    if count == 1 then return "1 decision" end if
+    return Convert.i32_to_text(count) + " decisions"
+end fn
+
+fn exec_anomalous_oculus_permissions_monitor(s: Uniscreen) -> text
+    if not s.metrics.installed then return "Unavailable" end if
+    if metrics_allowed(s.metrics) then return "This session" end if
+    return "Off"
+end fn
+
+fn exec_anomalous_oculus_permissions_describe(s: Uniscreen, items: array<Control>)
+    let book = current_book(s)
+    for c in items
+        if c.style != "tool" then continue end if
+        if c.id == "permissions.agents" then c.detail = exec_anomalous_oculus_permissions_agents(book)
+        else if c.id == "permissions.workflows" then
+            c.detail = Convert.i32_to_text(wire_count(book.wires)) + " active"
+            if book.pending.len() > 0 then c.detail = c.detail + " / " + Convert.i64_to_text(book.pending.len()) + " saved" end if
+        else if c.id == "permissions.data" then
+            let count = card_count(book.desk.page)
+            c.detail = Convert.i32_to_text(count) + " shapes"
+            if count == 1 then c.detail = "1 shape" end if
+        else if c.id == "permissions.settings" then c.detail = "Shortcuts"
+        else if c.id == "access" then c.detail = exec_anomalous_oculus_permissions_monitor(s) end if
+    end for
+end fn
+
 pub fn controls(s: Uniscreen) -> array<Control>
     let b = bar_state(s)
     let mut items = unibar(b, s.strip)
@@ -541,7 +619,10 @@ pub fn controls(s: Uniscreen) -> array<Control>
         end if
         if s.panel == "settings" or s.panel == "commands" then
             tool_controls(items, s.tools, s.panel == "commands", s.width, s.height, s.drawer,
-                s.dark, s.reduce_motion, s.canvas, s.bindings.len() > 0, s.access.granted, s.cleanup)
+                s.dark, s.reduce_motion, s.canvas, s.bindings.len() > 0, metrics_allowed(s.metrics), s.cleanup)
+            if s.panel == "settings" and s.tools.category == "access" then
+                exec_anomalous_oculus_permissions_describe(s, items)
+            end if
             return items
         end if
         items.push(button("close", "Close", box.x + box.w - 73, box.y + 24, 65, false))
@@ -641,8 +722,7 @@ fn submit(s: Uniscreen)
             if snapshot.is_error() then s.reply = snapshot.unwrap_error()
             else if atom != "" and inspect_shape(snapshot.unwrap(), atom).is_error() then s.reply = "Unknown atom on this desk"
             else
-                screen_cancel(s)
-                s.panel = "shapes"
+                exec_anomalous_oculus_inlay_open(s, "shapes", false)
                 s.inspecting = atom
             end if
         else if command == "clear" then s.reply = ""
@@ -743,11 +823,126 @@ fn list_commands(s: Uniscreen)
 end fn
 
 fn show_category(s: Uniscreen, category: text)
+    # Explicit navigation to a sensitive page always leaves the alternate.
+    if s.alternate >= 0 and (category == "access" or category == "storage") then
+        exec_anomalous_oculus_inlay_close(s)
+    end if
     leave_storage(s)
     s.panel = "settings"
     s.tools = fresh_tools()
     s.tools.category = category
     if category == "shortcuts" then list_commands(s) end if
+end fn
+
+# One primary per system app. Shapes is part of Activity. A Settings
+# category names a destination inside the same application.
+fn exec_anomalous_oculus_inlay_owner(id: text) -> i64
+    if id == "activity" or id == "shapes" or starts_with(id, "inspect.") then return 0 end if
+    if id == "terminal" then return 1 end if
+    if id == "settings" or starts_with(id, "category.") then return 2 end if
+    return -1
+end fn
+
+fn exec_anomalous_oculus_inlay_active(s: Uniscreen) -> i64
+    if s.panel == "commands" and s.tools.scoped then return exec_anomalous_oculus_inlay_owner("settings") end if
+    return exec_anomalous_oculus_inlay_owner(s.panel)
+end fn
+
+fn exec_anomalous_oculus_inlay_park(s: Uniscreen)
+    let owner = exec_anomalous_oculus_inlay_active(s)
+    if owner < 0 or s.alternate >= 0 then return end if
+    let t = s.tools
+    # Storage's preview, trash choice and schedule intent are not drafts.
+    if t.category == "storage" or t.category == "access" then return end if
+    let mut selected = ""
+    if t.index >= 0 and t.index < t.rows.len() then selected = t.rows[t.index].id end if
+    s.primaries[owner] = inlay_draft { panel: s.panel, entry: s.entry, reply: s.reply,
+        inspecting: s.inspecting, category: t.category, query: t.query, selected: selected }
+end fn
+
+fn exec_anomalous_oculus_inlay_resume(s: Uniscreen, owner: i64)
+    let saved = s.primaries[owner]
+    s.primaries[owner] = exec_anomalous_oculus_inlay_empty()
+    s.panel = saved.panel
+    s.entry = saved.entry
+    s.reply = saved.reply
+    s.inspecting = saved.inspecting
+    if saved.panel != "settings" and saved.panel != "commands" then return end if
+    s.tools.category = saved.category
+    s.tools.scoped = saved.panel == "commands"
+    if not s.tools.scoped and saved.category != "shortcuts" then return end if
+    s.tools.query = saved.query
+    list_commands(s)
+    let mut i: i64 = 0
+    for row in s.tools.rows
+        if row.id == saved.selected then s.tools.index = i end if
+        i = i + 1
+    end for
+end fn
+
+fn exec_anomalous_oculus_inlay_close(s: Uniscreen)
+    let owner = s.alternate
+    exec_anomalous_oculus_inlay_clear(s)
+    s.alternate = -1
+    if owner >= 0 then exec_anomalous_oculus_inlay_resume(s, owner) end if
+end fn
+
+fn exec_anomalous_oculus_inlay_navigate(s: Uniscreen, id: text)
+    if starts_with(id, "inspect.") then
+        s.panel = "shapes"
+        s.inspecting = substring(id, 8, id.len() - 8)
+    else if id == "shapes" then s.panel = "shapes" end if
+    if starts_with(id, "category.") and (s.tools.scoped or id != "category." + s.tools.category) then
+        show_category(s, substring(id, 9, id.len() - 9))
+    end if
+end fn
+
+fn exec_anomalous_oculus_inlay_open(s: Uniscreen, id: text, alternate: bool)
+    let owner = exec_anomalous_oculus_inlay_owner(id)
+    if owner < 0 then return end if
+    if alternate then
+        if s.access.visible or s.panel == "review" or s.panel == "rename"
+            or s.tools.capturing != "" or s.tools.confirm_reset or s.tools.category == "storage" or s.tools.category == "access"
+            or id == "category.storage" or id == "category.access" or s.alternate >= 0 then return end if
+    end if
+    let active = exec_anomalous_oculus_inlay_active(s)
+    if not alternate and owner == active then
+        # Refocusing an app does not clear its draft or close it.
+        exec_anomalous_oculus_inlay_navigate(s, id)
+        return
+    end if
+    exec_anomalous_oculus_inlay_park(s)
+    exec_anomalous_oculus_inlay_clear(s)
+    s.alternate = -1
+    if s.primaries[owner].panel != "" then
+        if alternate then s.alternate = owner
+        else
+            exec_anomalous_oculus_inlay_resume(s, owner)
+            exec_anomalous_oculus_inlay_navigate(s, id)
+            return
+        end if
+    end if
+    if starts_with(id, "category.") then show_category(s, substring(id, 9, id.len() - 9))
+    else if starts_with(id, "inspect.") then exec_anomalous_oculus_inlay_navigate(s, id)
+    else
+        s.panel = id
+        if id == "terminal" then s.reply = "desk    cards    shapes    inspect atom-ID    clear" end if
+    end if
+end fn
+
+# An override is a request to open a surface, never to run an arbitrary
+# action. A stale menu cannot invent or re-enable a launch.
+fn exec_anomalous_oculus_inlay_alternate(s: Uniscreen, requested: text)
+    let mut id = requested
+    if s.panel == "commands" and starts_with(id, "run.") then id = substring(id, 4, id.len() - 4) end if
+    if starts_with(id, "tip.") and id == "tip." + tip_action(s.tip.id) then id = tip_action(s.tip.id) end if
+    if exec_anomalous_oculus_inlay_owner(id) < 0 then return end if
+    for row in screen_commands(s)
+        if row.id == id and row.enabled then
+            exec_anomalous_oculus_inlay_open(s, id, true)
+            return
+        end if
+    end for
 end fn
 
 fn bind_key(s: Uniscreen, id: text, key: i64, mods: i64, reset: bool)
@@ -776,8 +971,16 @@ end fn
 
 fn tool_action(s: Uniscreen, id: text) -> bool
     let t = s.tools
-    if starts_with(id, "category.") then
-        show_category(s, substring(id, 9, id.len() - 9))
+    if s.panel == "settings" and t.category == "access" and (id == "access" or starts_with(id, "permissions.")) then
+        # Only the existing consent sheet can change the session grant.
+        # Keep the hub underneath it so the decision is visible on return.
+        if id == "access" then open_access(s.access)
+        else if id == "permissions.agents" then
+            exec_anomalous_oculus_inlay_open(s, "activity", false)
+            s.panel = "activity"
+        else if id == "permissions.workflows" then activate(s, "wiring")
+        else if id == "permissions.data" then activate(s, "shapes")
+        else if id == "permissions.settings" then show_category(s, "shortcuts") end if
         return true
     end if
     if starts_with(id, "cleanup.") then
@@ -865,15 +1068,15 @@ pub fn perform_command(s: Uniscreen, id: text)
         end if
     end for
     if not enabled then return end if
+    if id == "commands" or exec_anomalous_oculus_inlay_owner(id) >= 0 then
+        activate(s, id)
+        return
+    end if
     let book = current_book(s)
     screen_cancel(s)
     if id == "quit" then s.quit = true
     else if id == "motion" then s.reduce_motion = not s.reduce_motion
     else if id == "wiring" and book.lens.visible then activate(s, "desktop")
-    else if starts_with(id, "inspect.") then
-        activate(s, "shapes")
-        s.inspecting = substring(id, 8, id.len() - 8)
-    else if starts_with(id, "category.") then show_category(s, substring(id, 9, id.len() - 9))
     else if starts_with(id, "source.") then
         s.canvas.mode = canvas_mode(substring(id, 7, id.len() - 7))
         s.canvas.failed = 0
@@ -915,7 +1118,11 @@ fn tools_key(s: Uniscreen, key: i64, mods: i64)
             t.confirm_reset = false
             t.notice = ""
         else if palette and t.scoped then show_category(s, t.category)
-        else screen_cancel(s) end if
+        else exec_anomalous_oculus_inlay_close(s) end if
+        return
+    end if
+    if not palette and t.category == "access" and command_for(screen_commands(s), key, mods) == "access" then
+        activate(s, "access")
         return
     end if
     if mods >= 2 then
@@ -969,6 +1176,18 @@ end fn
 
 fn activate(s: Uniscreen, id: text)
     if id == "block" or id == "" then return end if
+    if id == "permissions" then
+        exec_anomalous_oculus_inlay_open(s, "category.access", false)
+        return
+    end if
+    if id == "close" then
+        exec_anomalous_oculus_inlay_close(s)
+        return
+    end if
+    if exec_anomalous_oculus_inlay_owner(id) >= 0 then
+        exec_anomalous_oculus_inlay_open(s, id, false)
+        return
+    end if
     if (s.panel == "commands" or s.panel == "settings") and tool_action(s, id) then return end if
     if s.panel == "shapes" and (id == "next" or id == "previous") then
         inspect_step(s, id == "previous")
@@ -1013,12 +1232,12 @@ fn activate(s: Uniscreen, id: text)
     let previous = s.panel
     let menu = current_book(s).ui.menu
     let picking = menu.visible
-    screen_cancel(s)
-    if id == previous or id == "close" then return end if
-    if id == "category.drawer" then
-        show_category(s, "drawer")
-        return
-    end if
+    if id == "commands" then
+        exec_anomalous_oculus_inlay_park(s)
+        exec_anomalous_oculus_inlay_clear(s)
+        s.alternate = -1
+    else screen_cancel(s) end if
+    if id == previous then return end if
     if id == "access" then
         open_access(s.access)
         return
@@ -1031,11 +1250,9 @@ fn activate(s: Uniscreen, id: text)
         s.panel = "review"
         return
     end if
-    if system_inlay(id).is_ok() or id == "rename" or id == "drawer" or id == "canvas" or id == "shapes"
-        or id == "arrangements" or id == "commands" then
+    if id == "rename" or id == "drawer" or id == "canvas" or id == "arrangements" or id == "commands" then
         s.panel = id
         if id == "commands" then list_commands(s) end if
-        if id == "terminal" then s.reply = "desk    cards    shapes    inspect atom-ID    clear" end if
         return
     end if
     for tab in s.strip.tabs
@@ -1114,9 +1331,15 @@ fn exec_anomalous_oculus_stage_captured(s: Uniscreen, book: Workbench) -> bool
 end fn
 
 pub fn screen_pointer(s: Uniscreen, command: i32, x: i32, y: i32)
+    screen_pointer_chord(s, command, x, y, 0)
+end fn
+
+pub fn screen_pointer_chord(s: Uniscreen, command: i32, x: i32, y: i32, mods: i64)
+    let alternate = mods == 4
     let book = current_book(s)
     if s.access.visible then
-        access_pointer(s.access, command, x, y)
+        if alternate then access_pointer(s.access, command, -1, -1)
+        else access_pointer(s.access, command, x, y) end if
         access_choice(s)
         return
     end if
@@ -1130,11 +1353,13 @@ pub fn screen_pointer(s: Uniscreen, command: i32, x: i32, y: i32)
         s.armed = idle_press()
         if x < 0 or x >= 1000 or y < 0 or y >= 1000 then return end if
         let hit = target(s, x, y)
+        if alternate and exec_anomalous_oculus_inlay_owner(hit) < 0
+            and not starts_with(hit, "run.") and not starts_with(hit, "tip.") then return end if
         if not starts_with(hit, "tip.") and hit != "block" then s.tip = no_tip() end if
         if hit != "" then
             s.armed = Press { id: s.strip.active, generation: s.strip.generation,
                 revision: book.desk.page.revision, action: hit, in_bar: y < band(s.height),
-                grab: 0, preview: 0 }
+                alternate: alternate, grab: 0, preview: 0 }
             if hit == "divider" then
                 s.armed.grab = exec_anomalous_oculus_stage_axis(book.stage, x, y) - book.stage.divider
                 s.armed.preview = book.stage.divider
@@ -1163,7 +1388,9 @@ pub fn screen_pointer(s: Uniscreen, command: i32, x: i32, y: i32)
                 and held.revision == book.desk.page.revision and held.in_bar == (y < band(s.height))
                 and held.action == target(s, x, y)
                 and x >= 0 and x < 1000 and y >= 0 and y < 1000 then
-                if starts_with(held.action, "tip.") then
+                if held.alternate != alternate then return end if
+                if held.alternate then exec_anomalous_oculus_inlay_alternate(s, held.action)
+                else if starts_with(held.action, "tip.") then
                     let action = tip_action(s.tip.id)
                     if held.action == "tip." + action then activate(s, action) end if
                 else activate(s, held.action) end if
@@ -1246,6 +1473,35 @@ pub fn screen_chord(s: Uniscreen, key: i64, mods: i64)
         tools_key(s, key, mods)
         return
     end if
+    # An exact binding wins. Only an otherwise unassigned Alt modifier
+    # can request a second system view. Never treat Ctrl+Alt as Alt.
+    if mods == 4 and not book.ui.menu.visible then
+        if s.tip.keyboard then
+            if key == 13 then
+                let mut action = s.tip.id
+                if s.tip.alternate then action = tip_action(action) end if
+                exec_anomalous_oculus_inlay_alternate(s, action)
+            end if
+            return
+        end if
+        if key == 13 and s.panel == "commands" and s.tools.index >= 0 and s.tools.index < s.tools.rows.len() then
+            exec_anomalous_oculus_inlay_alternate(s, s.tools.rows[s.tools.index].id)
+            return
+        end if
+        let rows = screen_commands(s)
+        let mut claimed = false
+        for row in rows
+            if row.key == key and row.mods == mods then
+                # A dormant command still owns its assigned shortcut.
+                claimed = true
+                break
+            end if
+        end for
+        if not claimed then
+            exec_anomalous_oculus_inlay_open(s, command_for(rows, key, 0), true)
+            return
+        end if
+    end if
     # Protect typed drafts, consent and the Reactor's own search.
     if mods >= 2 and (s.panel == "terminal" or s.panel == "rename" or book.ui.menu.visible) then return end if
     if mods >= 2 then
@@ -1323,7 +1579,7 @@ pub fn screen_chord(s: Uniscreen, key: i64, mods: i64)
         changed_links(book, count)
         return
     end if
-    if key == 27 then screen_cancel(s)
+    if key == 27 then exec_anomalous_oculus_inlay_close(s)
     else if s.panel == "terminal" or s.panel == "rename" then edit_entry(s, key, shifted)
     else if s.panel == "shapes" and (key == 9 or key == 1001 or key == 1002) then
         inspect_step(s, key == 1001 or (key == 9 and shifted))
@@ -1386,7 +1642,9 @@ fn inlay(s: Uniscreen, scene: Scene, words: vec<text>) -> Scene
         out = fill(out, depth_inlaid, role_field, 0, top, 1000, 1000 - top)
     end if
     out = line(out, depth_surface, role_line, x, box.y + 83, right - 25, box.y + 83, false)
-    out = bar_caption(out, words, x, box.y + 28, box.title, text_reading, role_ink)
+    let mut title = box.title
+    if s.alternate >= 0 then title = title + "  /  2" end if
+    out = bar_caption(out, words, x, box.y + 28, title, text_reading, role_ink)
     if s.panel == "review" then
         let book = current_book(s)
         let pair = book.pending[s.review_index]
@@ -1430,6 +1688,10 @@ fn inlay(s: Uniscreen, scene: Scene, words: vec<text>) -> Scene
         out = bar_caption(out, words, x, 376, shorten(tab.title, 44), text_label, role_ink)
         out = bar_caption(out, words, x, 450, card_summary(book) + "     Revision "
             + Convert.i32_to_text(book.desk.page.revision), text_label, role_ink)
+        if s.width >= 960 then
+            out = bar_caption(out, words, x + 260, 450, "Agents    /    " + exec_anomalous_oculus_permissions_agents(book),
+                text_ambient, role_ink_dim)
+        end if
         out = bar_caption(out, words, x, 530, Convert.i32_to_text(ledger_permitted(book.desk.policy))
             + " permitted of " + Convert.i32_to_text(ledger_length(book.desk.policy))
             + " recorded decisions", text_label, role_ink_dim)
@@ -1543,6 +1805,9 @@ pub fn resize_screen(s: Uniscreen, width: i32, height: i32)
 end fn
 
 fn tip_detail(s: Uniscreen, id: text) -> text
+    if id == "permissions" then return "Monitor    /    " + exec_anomalous_oculus_permissions_monitor(s) end if
+    let owner = exec_anomalous_oculus_inlay_owner(id)
+    if owner >= 0 and s.primaries[owner].panel != "" then return "Resume    /    Alt-click for 2" end if
     let book = current_book(s)
     if id == "settings" or id == "desktop" then
         let mut look = "Light"
@@ -1695,7 +1960,7 @@ pub fn screen_scene(s: Uniscreen, v: Viewport) -> (Scene, vec<text>)
     end for
     if s.panel == "settings" or s.panel == "commands" then
         out = paint_tools(out, words, v, items, s.tools, s.panel == "commands", s.drawer, s.dark, s.reduce_motion,
-            s.canvas, s.access.granted, s.output_name, s.refresh_millihz, s.cleanup)
+            s.canvas, s.output_name, s.refresh_millihz, s.cleanup, s.alternate >= 0)
     end if
     if s.panel == "canvas" then out = paint_canvas_dock(out, words, v, s.canvas, s.reduce_motion, items) end if
     if s.panel == "" and not s.access.visible and tip_ready(s.tip, s.ms) then

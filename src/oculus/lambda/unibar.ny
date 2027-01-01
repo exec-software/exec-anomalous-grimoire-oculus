@@ -13,6 +13,7 @@ import oculus.lambda.glyphs
 pub struct Control
     id: text
     title: text
+    detail: text
     x: i32
     y: i32
     w: i32
@@ -23,7 +24,7 @@ pub struct Control
 end struct
 
 pub fn button(id: text, title: text, x: i32, y: i32, w: i32, selected: bool) -> Control
-    return Control { id: id, title: title, x: x, y: y, w: w, h: 40,
+    return Control { id: id, title: title, detail: "", x: x, y: y, w: w, h: 40,
         selected: selected, enabled: true, style: "" }
 end fn
 
@@ -184,7 +185,7 @@ pub fn unibar(b: BarState, strip: desk_strip) -> array<Control>
         key(r, "context", tab.action_title, unit + 12, "action", false, true)
     end if
     let left = r.cursor + 10
-    let mut tools = 6 * unit + 10
+    let mut tools = 7 * unit + 10
     if b.frame.drawer_in_menu then tools = tools + unit end if
     let desktop = 70 * scale / 1000
     let wiring = 64 * scale / 1000
@@ -198,6 +199,7 @@ pub fn unibar(b: BarState, strip: desk_strip) -> array<Control>
         rule(r)
     end if
     if b.frame.drawer_in_menu then key(r, "drawer", "Drawer", unit, "glyph", b.panel == "drawer", true) end if
+    key(r, "permissions", "Permissions", unit, "glyph", b.panel == "permissions", true)
     key(r, "activity", "Activity", unit, "glyph", b.panel == "activity", true)
     key(r, "terminal", "Terminal", unit, "glyph", b.panel == "terminal", true)
     key(r, "arrangements", "Arrangements", unit, "glyph", b.panel == "arrangements", true)

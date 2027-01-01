@@ -86,7 +86,8 @@ pub fn default_commands() -> array<desk_command>
     rows.push(shared_row(action_category_appearance, "Settings", "personalization colors"))
     rows.push(command_row("category.drawer", "Drawer settings", "Settings", "edge position anchor unibar", 0, 0))
     rows.push(shared_row(action_category_display, "Settings", "screen resolution refresh output monitor"))
-    rows.push(command_row("category.access", "Access and privacy", "Settings", "permissions grants monitor", 0, 0))
+    rows.push(command_row("category.access", "Permissions", "Settings",
+        "access and privacy grants monitor agents workflows data settings", 0, 0))
     rows.push(command_row("category.storage", "Storage cleanup", "Settings", "space disk cache temporary files trash schedule", 0, 0))
     rows.push(shared_row(action_theme, "Appearance", "dark light colors"))
     rows.push(command_row("motion", "Reduce motion", "Appearance", "animation pause effects", 0, 0))
@@ -127,6 +128,7 @@ pub fn settings_command(row: desk_command) -> bool
 end fn
 
 pub fn shortcut_for(bindings: array<desk_binding>, id: text) -> text
+    if id == "permissions" then return shortcut_for(bindings, "category.access") end if
     for binding in bindings
         if binding.id == id then return shortcut_label(binding.key, binding.mods) end if
     end for

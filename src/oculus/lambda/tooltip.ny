@@ -53,7 +53,7 @@ pub fn tip_action(id: text) -> text
     if id == "arrangements" then return "rename" end if
     if id == "commands" then return "terminal" end if
     if id == "drawer" then return "category.drawer" end if
-    if id == "wiring" then return "access" end if
+    if id == "wiring" or id == "permissions" then return "access" end if
     if id == "desktop" then return "canvas" end if
     if id == "context" then return "reactor" end if
     return ""

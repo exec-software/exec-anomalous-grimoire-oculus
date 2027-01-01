@@ -175,9 +175,11 @@ pub fn bar_glyph(scene: Scene, id: text, cx: i32, cy: i32, width: i32, height: i
         path(g, [0, -14, 12, -7, 12, 7, 0, 14, -12, 7, -12, -7, 0, -14])
         path(g, [-12, -7, 0, 0, 12, -7])
         stroke(g, 0, 0, 0, 14)
-    else if id == "access" then
+    else if id == "access" or id == "permissions" then
         path(g, [0, -13, 11, -9, 10, 3, 6, 9, 0, 13, -6, 9, -10, 3, -11, -9, 0, -13])
-        path(g, [-5, -1, -1, 3, 6, -4])
+        # The hub's shield says nothing about a particular grant.
+        if id == "permissions" then stroke(g, 0, -7, 0, 7)
+        else path(g, [-5, -1, -1, 3, 6, -4]) end if
     else if id == "review" or id == "wiring" then
         outline(g, -14, -10, -6, -2)
         outline(g, 6, 2, 14, 10)
