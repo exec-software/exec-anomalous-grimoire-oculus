@@ -1,6 +1,56 @@
 # Proportional type and 1px instrument geometry on a shared 1024x768 plane.
 module oculus.guest.paint
+import oculus.guest.card
 import oculus.guest.draw
+
+# One fill per tapered row and one for the full-width body. The field
+# never covers a cutout, even when another translucent card is underneath.
+pub fn exec_anomalous_oculus_instrument_frame(kind: i64, box: i64, tone: i64, preview: i64)
+    let x = exec_anomalous_oculus_card_x(box)
+    let y = exec_anomalous_oculus_card_y(box)
+    let w = exec_anomalous_oculus_card_width(box)
+    let h = exec_anomalous_oculus_card_height(box)
+    let cut = exec_anomalous_oculus_card_frame_cut(kind)
+    let field = exec_anomalous_oculus_theme_field()
+    let mut opacity = box >> 40
+    if preview != 0 then opacity = 191 end if
+    exec_anomalous_oculus_draw_layer(x, y, w, h, opacity)
+    exec_anomalous_oculus_draw_box(x, y + cut, w, h - 2 * cut, field)
+    let mut depth: i64 = 0
+    while depth < cut do
+        let inset = exec_anomalous_oculus_card_frame_inset(cut, depth)
+        exec_anomalous_oculus_draw_box(x, y + depth, w - inset, 1, field)
+        exec_anomalous_oculus_draw_box(x + inset, y + h - 1 - depth, w - inset, 1, field)
+        depth = depth + 1
+    end while
+    if preview != 0 then exec_anomalous_oculus_draw_layer(x, y, w, h, 255) end if
+    if cut == 0 then
+        if preview == 0 then exec_anomalous_oculus_draw_corners(x, y, w, h, tone)
+        else
+            exec_anomalous_oculus_draw_border(x, y, w, h, tone)
+            exec_anomalous_oculus_draw_corners(x + 3, y + 3, w - 6, h - 6, tone)
+        end if
+        return
+    end if
+
+    # Extend the square marks to the angled edges in a drop preview.
+    let right = x + w - 1
+    let bottom = y + h - 1
+    let mut across: i64 = 10
+    let mut down: i64 = 10
+    if preview != 0 then
+        across = w - cut
+        down = h - cut
+    end if
+    exec_anomalous_oculus_draw_box(x, y, across, 1, tone)
+    exec_anomalous_oculus_draw_box(x, y, 1, down, tone)
+    exec_anomalous_oculus_draw_box(x + w - across, bottom, across, 1, tone)
+    exec_anomalous_oculus_draw_box(right, y + h - down, 1, down, tone)
+    # A diagonal has antialiased neighbours. Move its centreline one
+    # pixel inward so no coverage lands in the click-through triangle.
+    exec_anomalous_oculus_draw_stroke(right - cut - 1, y, right, y + cut + 1, tone)
+    exec_anomalous_oculus_draw_stroke(x, bottom - cut - 1, x + cut + 1, bottom, tone)
+end fn
 
 pub fn exec_anomalous_oculus_instrument_name(kind: i64) -> text
     if kind == 0 then return "GEOMETRY" end if

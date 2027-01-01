@@ -306,10 +306,12 @@ pub fn exec_anomalous_oculus_shortcut_reset()
     shortcut_bank_second = 0
 end fn
 
-# Two twelve-letter banks keep the query in positive 60-bit words.
+# Six-bit tokens leave room for digits in a named Reactor view. The
+# command palette retains 24 characters and its special key syntax.
 # Store the first token in the low bits so appending never shifts it.
 let* query: i64 = 0
 let* query_tail: i64 = 0
+let* query_end: i64 = 0
 let* length: i64 = 0
 # Only the fifth character of a "key " query can be a non-letter key.
 # Token 28 names that ASCII byte without widening every five-bit token.
@@ -330,14 +332,16 @@ pub fn exec_anomalous_oculus_palette_query_clear()
     query = 0
     query_tail = 0
     query_symbol = 0
+    query_end = 0
     length = 0
 end fn
 
 fn exec_anomalous_oculus_palette_query_token(index: i64) -> i64
     if index < 0 then return 0 end if
     if index >= length then return 0 end if
-    if index < 12 then return (query >> (index * 5)) & 31 end if
-    return (query_tail >> ((index - 12) * 5)) & 31
+    if index < 10 then return (query >> (index * 6)) & 63 end if
+    if index < 20 then return (query_tail >> ((index - 10) * 6)) & 63 end if
+    return (query_end >> ((index - 20) * 6)) & 63
 end fn
 
 pub fn exec_anomalous_oculus_palette_query_char(index: i64) -> i64
@@ -345,6 +349,7 @@ pub fn exec_anomalous_oculus_palette_query_char(index: i64) -> i64
     if code == 0 then return 0 end if
     if code == 27 then return 32 end if
     if code == 28 then return query_symbol end if
+    if code >= 29 then return code + 19 end if
     return code + 64
 end fn
 
@@ -362,16 +367,33 @@ pub fn exec_anomalous_oculus_palette_key_pending() -> i64
 end fn
 
 pub fn exec_anomalous_oculus_palette_query_edit(key: i64)
+    exec_anomalous_oculus_query_edit(key, 0)
+end fn
+
+pub fn exec_anomalous_oculus_reactor_edit(key: i64)
+    exec_anomalous_oculus_query_edit(key, 1)
+end fn
+
+fn exec_anomalous_oculus_query_edit(key: i64, reactor: i64)
     if key == 8 then
         if length == 0 then return end if
         length = length - 1
         let one: i64 = 1
-        if length < 12 then query = query & ((one << (length * 5)) - 1)
-        else query_tail = query_tail & ((one << ((length - 12) * 5)) - 1) end if
+        let mask = (one << ((length % 10) * 6)) - 1
+        if length < 10 then query = query & mask
+        else if length < 20 then query_tail = query_tail & mask
+        else query_end = query_end & mask end if
         return
     end if
     if length >= 24 then return end if
     let mut code = exec_anomalous_oculus_palette_token(key)
+    if reactor == 1 then
+        if length >= 20 then return end if
+        if key >= 48 then
+            if key <= 57 then code = key - 19 end if
+        end if
+        if code == 0 then return end if
+    end if
     if code == 0 then
         if exec_anomalous_oculus_palette_key_pending() == 0 then return end if
         # Slash, digits and backtick use their unshifted base symbols.
@@ -386,8 +408,10 @@ pub fn exec_anomalous_oculus_palette_query_edit(key: i64)
         if length == 0 then return end if
         if exec_anomalous_oculus_palette_query_token(length - 1) == 27 then return end if
     end if
-    if length < 12 then query = query + (code << (length * 5))
-    else query_tail = query_tail + (code << ((length - 12) * 5)) end if
+    let bits = code << ((length % 10) * 6)
+    if length < 10 then query = query + bits
+    else if length < 20 then query_tail = query_tail + bits
+    else query_end = query_end + bits end if
     length = length + 1
 end fn
 
@@ -458,6 +482,162 @@ fn exec_anomalous_oculus_palette_contains(field: text, start: i64, stop: i64) ->
         pos = pos + 1
     end while
     return 0
+end fn
+
+# Four named session views. Each pairs the original two desk words with
+# two ten-character name banks. The freestanding presenter allocates no
+# collections. Keep all slot selection here, independent of row order.
+let* view_a: i64 = 0
+let* view_b: i64 = 0
+let* view_c: i64 = 0
+let* view_d: i64 = 0
+let* peer_a: i64 = 0
+let* peer_b: i64 = 0
+let* peer_c: i64 = 0
+let* peer_d: i64 = 0
+let* name_a: i64 = 0
+let* name_b: i64 = 0
+let* name_c: i64 = 0
+let* name_d: i64 = 0
+let* tail_a: i64 = 0
+let* tail_b: i64 = 0
+let* tail_c: i64 = 0
+let* tail_d: i64 = 0
+
+pub fn exec_anomalous_oculus_reactor_view(slot: i64) -> i64
+    if slot == 0 then return view_a end if
+    if slot == 1 then return view_b end if
+    if slot == 2 then return view_c end if
+    if slot == 3 then return view_d end if
+    return 0
+end fn
+
+pub fn exec_anomalous_oculus_reactor_peer(slot: i64) -> i64
+    if slot == 0 then return peer_a end if
+    if slot == 1 then return peer_b end if
+    if slot == 2 then return peer_c end if
+    if slot == 3 then return peer_d end if
+    return 0
+end fn
+
+fn exec_anomalous_oculus_reactor_name(slot: i64, bank: i64) -> i64
+    if bank == 0 then
+        if slot == 0 then return name_a end if
+        if slot == 1 then return name_b end if
+        if slot == 2 then return name_c end if
+        if slot == 3 then return name_d end if
+    else
+        if slot == 0 then return tail_a end if
+        if slot == 1 then return tail_b end if
+        if slot == 2 then return tail_c end if
+        if slot == 3 then return tail_d end if
+    end if
+    return 0
+end fn
+
+pub fn exec_anomalous_oculus_reactor_rename(slot: i64)
+    exec_anomalous_oculus_palette_query_clear()
+    query = exec_anomalous_oculus_reactor_name(slot, 0)
+    query_tail = exec_anomalous_oculus_reactor_name(slot, 1)
+    while length < 20 do
+        length = length + 1
+        if exec_anomalous_oculus_palette_query_token(length - 1) == 0 then
+            length = length - 1
+            return
+        end if
+    end while
+end fn
+
+# Never overwrite another slot because the new name happened to match.
+pub fn exec_anomalous_oculus_reactor_store(slot: i64, view: i64, peer: i64) -> i64
+    if slot < 0 then return 0 end if
+    if slot > 3 then return 0 end if
+    if length > 20 then return 0 end if
+    if exec_anomalous_oculus_palette_query_token(length - 1) == 27 then exec_anomalous_oculus_reactor_edit(8) end if
+    if length == 0 then return 0 end if
+    let other = slot + 1 - (slot % 2) * 2
+    if exec_anomalous_oculus_reactor_name(other, 0) == query then
+        if exec_anomalous_oculus_reactor_name(other, 1) == query_tail then return 0 end if
+    end if
+    if slot == 0 then
+        view_a = view
+        peer_a = peer
+        name_a = query
+        tail_a = query_tail
+    else if slot == 1 then
+        view_b = view
+        peer_b = peer
+        name_b = query
+        tail_b = query_tail
+    else if slot == 2 then
+        view_c = view
+        peer_c = peer
+        name_c = query
+        tail_c = query_tail
+    else
+        view_d = view
+        peer_d = peer
+        name_d = query
+        tail_d = query_tail
+    end if
+    return 1
+end fn
+
+fn exec_anomalous_oculus_reactor_letter(slot: i64, pos: i64) -> i64
+    if pos >= 20 then return 0 end if
+    return (exec_anomalous_oculus_reactor_name(slot, pos / 10) >> ((pos % 10) * 6)) & 63
+end fn
+
+pub fn exec_anomalous_oculus_reactor_char(slot: i64, pos: i64) -> i64
+    let code = exec_anomalous_oculus_reactor_letter(slot, pos)
+    if code == 0 then return 0 end if
+    if code == 27 then return 32 end if
+    if code >= 29 then return code + 19 end if
+    if pos == 0 then return code + 64 end if
+    return code + 96
+end fn
+
+fn exec_anomalous_oculus_reactor_contains(slot: i64, start: i64, stop: i64) -> i64
+    if slot < 0 then return 0 end if
+    let mut pos: i64 = 0
+    while pos < 20 do
+        let mut i = start
+        while i < stop do
+            let code = exec_anomalous_oculus_reactor_letter(slot, pos + i - start)
+            if code == 0 then return 0 end if
+            if code != exec_anomalous_oculus_palette_query_token(i) then break end if
+            i = i + 1
+        end while
+        if i == stop then return 1 end if
+        pos = pos + 1
+    end while
+    return 0
+end fn
+
+# Each word must belong to the same application or one of the row's
+# fields. A literal "key" here finds Keyboard, never a shortcut binding.
+pub fn exec_anomalous_oculus_reactor_match(app: text, title: text, section: text) -> i64
+    return exec_anomalous_oculus_reactor_matches(app, title, section, -1)
+end fn
+
+pub fn exec_anomalous_oculus_reactor_matches(app: text, title: text, section: text, slot: i64) -> i64
+    let mut start: i64 = 0
+    while start < length do
+        let mut stop = start
+        while stop < length do
+            if exec_anomalous_oculus_palette_query_token(stop) == 27 then break end if
+            stop = stop + 1
+        end while
+        if exec_anomalous_oculus_palette_contains(app, start, stop) == 0 then
+            if exec_anomalous_oculus_palette_contains(title, start, stop) == 0 then
+                if exec_anomalous_oculus_palette_contains(section, start, stop) == 0 then
+                    if exec_anomalous_oculus_reactor_contains(slot, start, stop) == 0 then return 0 end if
+                end if
+            end if
+        end if
+        start = stop + 1
+    end while
+    return 1
 end fn
 
 # Return the requested base key, zero for an explicitly cleared row or

@@ -91,6 +91,25 @@ let* tide_live: i64 = 0
 let* tide_return: i64 = 0
 let* tide_row: i64 = 0
 
+# A row can disclose children, navigate, place a view or target one atom.
+# Only the app itself and its default view own a whole-pair drag.
+const reactor_base: i64 = tide_cancel + 1
+const reactor_default: i64 = 1
+const reactor_split: i64 = 2
+const reactor_recall: i64 = 3
+const reactor_save: i64 = 5
+const reactor_edit: i64 = 6
+const reactor_stride: i64 = 8
+const reactor_desks: i64 = reactor_base + 2 * reactor_stride
+const reactor_confirm: i64 = reactor_desks + 1
+const reactor_cancel: i64 = reactor_desks + 2
+const reactor_left: i64 = 638
+let* reactor_expanded: i64 = 2
+let* reactor_drag: i64 = 0
+let* reactor_naming: i64 = -1
+let* reactor_conflict: i64 = 0
+let* reactor_pitch: i64 = 0
+
 let* palette_scope: i64 = 64
 let* palette_parent: i64 = 0
 let* palette_selection: i64 = 0
@@ -176,9 +195,10 @@ fn exec_anomalous_oculus_desks_profile_stage(before: i64, previous_right: i64)
 end fn
 
 fn exec_anomalous_oculus_desk_record(before: i64, previous_right: i64)
-    if before == exec_anomalous_oculus_desk_snapshot() then
-        if previous_right == right_bounds then return end if
-    end if
+    # Focus alone only edits a visible single-card stage. A same-tool
+    # drop or an unchanged default must preserve the previous redo.
+    let current = exec_anomalous_oculus_desk_snapshot()
+    if exec_anomalous_oculus_desk_profile_changed(before, previous_right, current, right_bounds, wiring) == 0 then return end if
     history_right = previous_right
     past = before
     future = 0
@@ -295,9 +315,13 @@ fn exec_anomalous_oculus_inlay_open(next: i64)
     exec_anomalous_oculus_tooltip_clear()
     if surface == drawer_toggle then exec_anomalous_oculus_drawer_finish() end if
     surface = next
+    reactor_drag = 0
+    reactor_naming = -1
+    if next == action_reactor then reactor_expanded = 2 end if
     if next == drawer_toggle then exec_anomalous_oculus_drawer_begin() end if
     if next == drawer_settings then
         choice = exec_anomalous_oculus_drawer_edge()
+    else if next == action_reactor then choice = desk
     else choice = 0 end if
     ripple_age = 0
     confirming = 0
@@ -381,6 +405,204 @@ fn exec_anomalous_oculus_desk_place(kind: i64)
     end if
 end fn
 
+# The two app headers and Desks are always present. The open branch
+# owns its children, never the active tab or the current composition.
+fn exec_anomalous_oculus_reactor_branch(action: i64) -> i64
+    if action >= reactor_base then
+        if action < reactor_desks then return (action - reactor_base) / reactor_stride end if
+    end if
+    if action >= first_atom then
+        if action <= last_atom then return (action - first_atom) / 2 end if
+    end if
+    return 2
+end fn
+
+fn exec_anomalous_oculus_reactor_focus(branch: i64, expanded: i64)
+    exec_anomalous_oculus_palette_query_clear()
+    reactor_expanded = expanded
+    reactor_naming = -1
+    reactor_conflict = 0
+    choice = branch
+end fn
+
+fn exec_anomalous_oculus_reactor_disclose(branch: i64)
+    if exec_anomalous_oculus_palette_query_size() == 0 then
+        if reactor_expanded == branch then
+            exec_anomalous_oculus_reactor_focus(branch, -1)
+            return
+        end if
+    end if
+    exec_anomalous_oculus_reactor_focus(branch, branch)
+end fn
+
+fn exec_anomalous_oculus_reactor_form(slot: i64)
+    exec_anomalous_oculus_reactor_focus(slot / 2, slot / 2)
+    reactor_naming = slot
+    exec_anomalous_oculus_reactor_rename(slot)
+end fn
+
+fn exec_anomalous_oculus_reactor_form_finish(action: i64)
+    let slot = reactor_naming
+    if action == reactor_confirm then
+        if exec_anomalous_oculus_palette_query_size() == 0 then return end if
+        if exec_anomalous_oculus_reactor_store(slot, exec_anomalous_oculus_desk_snapshot(), right_bounds) == 0 then
+            reactor_conflict = 1
+            return
+        end if
+    else if action != reactor_cancel then
+        if action != dismiss then return end if
+    end if
+    exec_anomalous_oculus_reactor_focus(slot / 2, slot / 2)
+    choice = choice + 3 + slot % 2
+end fn
+
+# Default, split, drop and recall each replace one composition. The other
+# desk, session views and the user's previous edit survive a no-op.
+fn exec_anomalous_oculus_reactor_apply(app: i64, view: i64, cx: i64, cy: i64)
+    let before = exec_anomalous_oculus_desk_snapshot()
+    let peer = right_bounds
+    if view >= reactor_recall then
+        let slot = app * 2 + view - reactor_recall
+        let saved = exec_anomalous_oculus_reactor_view(slot)
+        if saved == 0 then return end if
+        let previous = exec_anomalous_oculus_desk_restore(saved, exec_anomalous_oculus_reactor_peer(slot))
+    else
+        left_bounds = exec_anomalous_oculus_reactor_bounds(0, cx, cy)
+        right_bounds = exec_anomalous_oculus_reactor_bounds(1, cx, cy)
+        left_kind = app * 2
+        right_kind = left_kind + 1
+        selected = 0
+        layout = 0
+        home = 0
+        split_edge = 0
+        if view == reactor_split then
+            layout = app + 1
+            if app == 0 then split_edge = stage_edge(0, split_width, 2, 1)
+            else split_edge = stage_edge(split_top, split_bottom - split_top, 2, 1) end if
+        end if
+    end if
+    wiring = 0
+    exec_anomalous_oculus_desk_record(before, peer)
+    exec_anomalous_oculus_inlay_open(0)
+end fn
+
+fn exec_anomalous_oculus_reactor_action(action: i64)
+    let app = exec_anomalous_oculus_reactor_branch(action)
+    if action == reactor_desks then
+        exec_anomalous_oculus_reactor_disclose(app)
+        return
+    end if
+    if app > 1 then return end if
+    let item = (action - reactor_base) % reactor_stride
+    if item == 0 then exec_anomalous_oculus_reactor_disclose(app)
+    else if item == reactor_save then
+        let first = app * 2
+        if exec_anomalous_oculus_reactor_view(first) == 0 then exec_anomalous_oculus_reactor_form(first)
+        else if exec_anomalous_oculus_reactor_view(first + 1) == 0 then exec_anomalous_oculus_reactor_form(first + 1) end if
+    else if item >= reactor_edit then exec_anomalous_oculus_reactor_form(app * 2 + item - reactor_edit)
+    else exec_anomalous_oculus_reactor_apply(app, item, 512, 394) end if
+end fn
+
+fn exec_anomalous_oculus_reactor_key(code: i64, key: i64, mods: i64)
+    if reactor_naming >= 0 then
+        if code == 1 then exec_anomalous_oculus_reactor_form_finish(reactor_cancel)
+        else if code == 28 then exec_anomalous_oculus_reactor_form_finish(reactor_confirm)
+        else
+            if code == 14 then exec_anomalous_oculus_reactor_edit(8)
+            else if mods <= 1 then exec_anomalous_oculus_reactor_edit(key) end if
+            reactor_conflict = 0
+        end if
+        return
+    end if
+    let branch = exec_anomalous_oculus_reactor_branch(chosen)
+    if code == 72 then
+        if choices > 0 then choice = (choice + choices - 1) % choices end if
+    else if code == 80 then
+        if choices > 0 then choice = (choice + 1) % choices end if
+    else if code == 1 then
+        if exec_anomalous_oculus_palette_query_size() != 0 then
+            exec_anomalous_oculus_palette_query_clear()
+            choice = 0
+        else exec_anomalous_oculus_inlay_open(0) end if
+    else if code == 75 then exec_anomalous_oculus_reactor_focus(branch, -1)
+    else if code == 77 then exec_anomalous_oculus_reactor_focus(branch, branch)
+    else if code == 28 then
+        if mods == 2 then
+            let slot = chosen - reactor_base - branch * reactor_stride - reactor_recall
+            if slot == 0 then exec_anomalous_oculus_reactor_form(branch * 2)
+            else if slot == 1 then exec_anomalous_oculus_reactor_form(branch * 2 + 1) end if
+        else exec_anomalous_oculus_command_invoke(chosen) end if
+    else if code == 15 then
+        if choices > 0 then choice = (choice + choices + 1 - 2 * (mods & 1)) % choices end if
+    else
+        let old = exec_anomalous_oculus_palette_query_size()
+        if code == 14 then
+            if old == 0 then exec_anomalous_oculus_reactor_focus(branch, -1)
+            else exec_anomalous_oculus_reactor_edit(8) end if
+        else if mods <= 1 then exec_anomalous_oculus_reactor_edit(key) end if
+        if old != exec_anomalous_oculus_palette_query_size() then choice = 0 end if
+    end if
+end fn
+
+# Leave a little travel for a click. Once captured, the drawer yields
+# the whole desk, including cards that were behind the drawer.
+fn exec_anomalous_oculus_reactor_at_origin() -> i64
+    let dx = px - anchor_x
+    let dy = py - anchor_y
+    if dx * dx + dy * dy < 100 then return 1 end if
+    return 0
+end fn
+
+fn exec_anomalous_oculus_reactor_capture()
+    if pressed == 0 then return end if
+    if exec_anomalous_oculus_reactor_at_origin() != 0 then return end if
+    if pressed >= reactor_base then
+        if pressed < reactor_desks then
+            if (pressed - reactor_base) % reactor_stride <= reactor_default then reactor_drag = 1 end if
+        end if
+    end if
+    if pressed >= first_atom then
+        if pressed <= last_atom then reactor_drag = 2 end if
+    end if
+end fn
+
+fn exec_anomalous_oculus_reactor_drop_target() -> i64
+    if exec_anomalous_oculus_reactor_at_origin() != 0 then return -1 end if
+    if py < 56 then return -1 end if
+    if py >= 712 then return -1 end if
+    if wiring != 0 then return -1 end if
+    if exec_anomalous_oculus_desk_free() == 0 then return -1 end if
+    if reactor_drag == 1 then return 0 end if
+    if reactor_drag != 2 then return -1 end if
+    let mut index = selected
+    let mut i: i64 = 0
+    while i < 2 do
+        let box = exec_anomalous_oculus_desk_card_bounds(index)
+        let mut kind = left_kind
+        if index == 1 then kind = right_kind end if
+        if exec_anomalous_oculus_card_contains(kind, box, px, py) == 1 then return index end if
+        index = 1 - index
+        i = i + 1
+    end while
+    return -1
+end fn
+
+fn exec_anomalous_oculus_reactor_drop()
+    let target = exec_anomalous_oculus_reactor_drop_target()
+    if target >= 0 then
+        if reactor_drag == 1 then exec_anomalous_oculus_reactor_apply(exec_anomalous_oculus_reactor_branch(pressed), 0, px, py)
+        else
+            let before = exec_anomalous_oculus_desk_snapshot()
+            selected = target
+            exec_anomalous_oculus_desk_place(pressed - first_atom)
+            exec_anomalous_oculus_desk_record(before, right_bounds)
+            exec_anomalous_oculus_inlay_open(0)
+        end if
+    end if
+    reactor_drag = 0
+    pressed = 0
+end fn
+
 fn exec_anomalous_oculus_shortcut_finish(result: i64)
     conflict = result
     if result == 0 then editing = 0 end if
@@ -398,6 +620,20 @@ fn exec_anomalous_oculus_command_invoke(action: i64)
         return
     end if
     if action == 0 then return end if
+    if surface == action_reactor then
+        if reactor_naming >= 0 then
+            exec_anomalous_oculus_reactor_form_finish(action)
+            return
+        end if
+        if action >= reactor_base then
+            exec_anomalous_oculus_reactor_action(action)
+            return
+        end if
+        if action == action_next_shape then
+            selected = 1 - selected
+            return
+        end if
+    end if
     if action >= shortcut_confirm then
         if surface != action_category_shortcuts then return end if
         if action == shortcut_clear then
@@ -751,6 +987,11 @@ fn exec_anomalous_oculus_input_keyboard(raw: i64)
             conflict = 0
         else if raw == 211 then exec_anomalous_oculus_command_invoke(shortcut_clear)
         else if key >= 47 then exec_anomalous_oculus_shortcut_finish(exec_anomalous_oculus_shortcut_assign(editing - 1, key, mods)) end if
+        return
+    end if
+    if surface == action_reactor then
+        reactor_drag = 0
+        if capture == 0 then exec_anomalous_oculus_reactor_key(code, key, mods) end if
         return
     end if
     if code == 72 then conflict = 0 end if
@@ -1138,12 +1379,12 @@ fn exec_anomalous_oculus_desk_card_paint(index: i64)
     let h = exec_anomalous_oculus_card_height(box)
     let mut kind = left_kind
     if index == 1 then kind = right_kind end if
-    exec_anomalous_oculus_input_hit_region(x, y, w, h, first_card + index)
-    exec_anomalous_oculus_draw_layer(x, y, w, h, box >> 40)
-    exec_anomalous_oculus_draw_box(x, y, w, h, exec_anomalous_oculus_theme_field())
+    if exec_anomalous_oculus_card_contains(kind, box, px, py) == 1 then
+        exec_anomalous_oculus_input_hit_region(x, y, w, h, first_card + index)
+    end if
     let mut tone = exec_anomalous_oculus_theme_rule()
     if index == selected then tone = exec_anomalous_oculus_theme_accent() end if
-    exec_anomalous_oculus_draw_corners(x, y, w, h, tone)
+    exec_anomalous_oculus_instrument_frame(kind, box, tone, 0)
     exec_anomalous_oculus_instrument_header(x, y, kind)
     if kind == 0 then exec_anomalous_oculus_instrument_geometry(x, y, w, h)
     else if kind == 1 then exec_anomalous_oculus_instrument_session(x, y, w, h, events)
@@ -1211,9 +1452,9 @@ fn exec_anomalous_oculus_desk_card_grip(index: i64, x: i64, y: i64, w: i64, h: i
     if pressed == grip then
         ink = exec_anomalous_oculus_theme_accent()
         # Size readout stays opposite the grip, even at the minimum size.
-        exec_anomalous_oculus_text_number(right - 82, y + 19, 11, exec_anomalous_oculus_theme_ink(), w)
-        exec_anomalous_oculus_text_label(right - 53, y + 19, 11, exec_anomalous_oculus_theme_dim(), "x")
-        exec_anomalous_oculus_text_number(right - 40, y + 19, 11, exec_anomalous_oculus_theme_ink(), h)
+        exec_anomalous_oculus_text_number(right - 92, y + 19, 11, exec_anomalous_oculus_theme_ink(), w)
+        exec_anomalous_oculus_text_label(right - 63, y + 19, 11, exec_anomalous_oculus_theme_dim(), "x")
+        exec_anomalous_oculus_text_number(right - 50, y + 19, 11, exec_anomalous_oculus_theme_ink(), h)
     end if
     exec_anomalous_oculus_draw_stroke(right - 18, bottom - 7, right - 7, bottom - 18, ink)
     exec_anomalous_oculus_draw_stroke(right - 12, bottom - 7, right - 7, bottom - 12, ink)
@@ -1382,7 +1623,13 @@ end fn
 
 # Keep each system action recognizable across the bar and the drawer.
 fn exec_anomalous_oculus_system_glyph(x: i64, y: i64, action: i64, c: i64)
-    if action == action_shapes then
+    if action == wiring_layer then
+        exec_anomalous_oculus_draw_border(x - 7, y - 5, 5, 5, c)
+        exec_anomalous_oculus_draw_border(x + 3, y + 1, 5, 5, c)
+        exec_anomalous_oculus_draw_box(x - 2, y - 3, 3, 1, c)
+        exec_anomalous_oculus_draw_box(x, y - 2, 1, 6, c)
+        exec_anomalous_oculus_draw_box(x + 1, y + 3, 2, 1, c)
+    else if action == action_shapes then
         exec_anomalous_oculus_draw_border(x - 6, y - 5, 8, 8, c)
         exec_anomalous_oculus_draw_rounded(x - 1, y - 1, 8, 8, 4, c)
         exec_anomalous_oculus_draw_rounded(x, y, 6, 6, 3, exec_anomalous_oculus_theme_field())
@@ -2083,6 +2330,23 @@ fn exec_anomalous_oculus_palette_emit(mask: i64)
     end while
 end fn
 
+fn exec_anomalous_oculus_palette_query_paint(x: i64, y: i64)
+    let mut i: i64 = 0
+    let mut pen: i64 = 32
+    while i < exec_anomalous_oculus_palette_query_size() do
+        let mut key = exec_anomalous_oculus_palette_query_char(i)
+        if key >= 65 then
+            if key <= 90 then key = key + 32 end if
+        end if
+        exec_anomalous_oculus_text_letter(x + pen / 64, y, 13, exec_anomalous_oculus_theme_ink(), key)
+        pen = pen + exec_anomalous_oculus_text_advance(key, 13)
+        i = i + 1
+    end while
+    if exec_anomalous_oculus_palette_query_size() > 0 then
+        exec_anomalous_oculus_draw_box(x + 1 + pen / 64, y - 3, 1, 16, exec_anomalous_oculus_theme_accent())
+    end if
+end fn
+
 fn exec_anomalous_oculus_palette_paint()
     let mut count: i64 = 0
     let mut exact: i64 = 0
@@ -2121,8 +2385,6 @@ fn exec_anomalous_oculus_palette_paint()
     exec_anomalous_oculus_draw_border(250, 123, 524, 51, exec_anomalous_oculus_theme_accent())
     exec_anomalous_oculus_draw_box(
         253, 170, 518, 1, exec_anomalous_oculus_theme_tint(exec_anomalous_oculus_theme_line_tone(), 30))
-    let mut i: i64 = 0
-    let mut pen: i64 = 32
     if exec_anomalous_oculus_palette_query_size() == 0 then
         let mut hint = "Find a command"
         if palette_scope == palette_settings then hint = "Find a setting" end if
@@ -2130,18 +2392,7 @@ fn exec_anomalous_oculus_palette_paint()
         exec_anomalous_oculus_palette_find_glyph(269, 142, exec_anomalous_oculus_theme_dim())
         exec_anomalous_oculus_text_label(294, 143, 13, exec_anomalous_oculus_theme_dim(), hint)
     end if
-    while i < exec_anomalous_oculus_palette_query_size() do
-        let mut key = exec_anomalous_oculus_palette_query_char(i)
-        if key >= 65 then
-            if key <= 90 then key = key + 32 end if
-        end if
-        exec_anomalous_oculus_text_letter(269 + pen / 64, 143, 13, exec_anomalous_oculus_theme_ink(), key)
-        pen = pen + exec_anomalous_oculus_text_advance(key, 13)
-        i = i + 1
-    end while
-    if exec_anomalous_oculus_palette_query_size() > 0 then
-        exec_anomalous_oculus_draw_box(270 + pen / 64, 140, 1, 16, exec_anomalous_oculus_theme_accent())
-    end if
+    exec_anomalous_oculus_palette_query_paint(269, 143)
     exec_anomalous_oculus_palette_tab(palette_all, 578, 42, "All")
     exec_anomalous_oculus_palette_tab(palette_settings, 620, 79, "Settings")
     exec_anomalous_oculus_palette_tab(palette_keys, 699, 60, "Keys")
@@ -2410,13 +2661,411 @@ fn exec_anomalous_oculus_inlay_display()
     exec_anomalous_oculus_text_label(224, 613, 11, dim, note)
 end fn
 
+# Paint order also defines keyboard traversal and pointer targets.
+fn exec_anomalous_oculus_reactor_row(action: i64, x: i64, y: i64, w: i64, h: i64) -> i64
+    exec_anomalous_oculus_input_hit_region(x, y, w, h, action)
+    let index = choices
+    choices = choices + 1
+    let accent = exec_anomalous_oculus_theme_accent()
+    if index == choice then
+        chosen = action
+        exec_anomalous_oculus_draw_box(x, y, w, h, exec_anomalous_oculus_theme_tint(accent, 12))
+        exec_anomalous_oculus_draw_box(x, y, 2, h, accent)
+    else if hovered == action then
+        exec_anomalous_oculus_draw_box(x, y, w, h, exec_anomalous_oculus_theme_tint(exec_anomalous_oculus_theme_ink(), 6))
+    end if
+    if hovered == action then return accent end if
+    return exec_anomalous_oculus_theme_ink()
+end fn
+
+fn exec_anomalous_oculus_reactor_caption(y: i64, title: text)
+    exec_anomalous_oculus_text_tracked(676, y, 10, exec_anomalous_oculus_theme_dim(), title, 100)
+end fn
+
+fn exec_anomalous_oculus_reactor_plus(x: i64, y: i64, tone: i64)
+    exec_anomalous_oculus_draw_box(x - 5, y, 11, 1, tone)
+    exec_anomalous_oculus_draw_box(x, y - 5, 1, 11, tone)
+end fn
+
+fn exec_anomalous_oculus_reactor_layout(x: i64, y: i64, mode: i64, tone: i64)
+    if mode == 0 then
+        exec_anomalous_oculus_draw_border(x, y + 2, 11, 13, tone)
+        exec_anomalous_oculus_draw_border(x + 14, y, 11, 13, tone)
+    else
+        exec_anomalous_oculus_draw_border(x, y, 25, 16, tone)
+        if mode == 1 then exec_anomalous_oculus_draw_box(x + 12, y, 1, 16, tone)
+        else if mode == 2 then exec_anomalous_oculus_draw_box(x, y + 7, 25, 1, tone)
+        else exec_anomalous_oculus_draw_box(x + 4, y + 4, 17, 8, tone) end if
+    end if
+end fn
+
+fn exec_anomalous_oculus_reactor_split(app: i64) -> text
+    if app == 0 then return "Split across" end if
+    return "Split down"
+end fn
+
+fn exec_anomalous_oculus_reactor_arrow(x: i64, y: i64, branch: i64, ink: i64)
+    if reactor_expanded == branch then
+        exec_anomalous_oculus_draw_stroke(x - 4, y - 2, x, y + 2, ink)
+        exec_anomalous_oculus_draw_stroke(x, y + 2, x + 4, y - 2, ink)
+    else
+        exec_anomalous_oculus_draw_stroke(x - 2, y - 4, x + 2, y, ink)
+        exec_anomalous_oculus_draw_stroke(x + 2, y, x - 2, y + 4, ink)
+    end if
+end fn
+
+fn exec_anomalous_oculus_reactor_name_paint(slot: i64, x: i64, y: i64, tone: i64)
+    let mut pos: i64 = 0
+    let mut pen: i64 = 32
+    let mut size: i64 = 13
+    if exec_anomalous_oculus_reactor_char(slot, 18) != 0 then size = 11 end if
+    while pos < 20 do
+        let key = exec_anomalous_oculus_reactor_char(slot, pos)
+        if key == 0 then return end if
+        exec_anomalous_oculus_text_letter(x + pen / 64, y, size, tone, key)
+        pen = pen + exec_anomalous_oculus_text_advance(key, size)
+        pos = pos + 1
+    end while
+end fn
+
+fn exec_anomalous_oculus_reactor_child(action: i64, y: i64, title: text, mode: i64)
+    let tone = exec_anomalous_oculus_reactor_row(action, 695, y, 309, 33)
+    if mode >= 0 then exec_anomalous_oculus_reactor_layout(708, y + 8, mode, tone)
+    else if mode == -1 then exec_anomalous_oculus_reactor_plus(720, y + 16, tone)
+    else
+        let mut symbol = action_shapes
+        if action == first_atom + 1 then symbol = action_activity end if
+        if action == last_atom then symbol = action_category_shortcuts end if
+        if action == first_atom + 2 then
+            exec_anomalous_oculus_draw_stroke(715, y + 9, 725, y + 17, tone)
+            exec_anomalous_oculus_draw_stroke(715, y + 9, 717, y + 21, tone)
+            exec_anomalous_oculus_draw_stroke(717, y + 21, 725, y + 17, tone)
+            exec_anomalous_oculus_draw_stroke(721, y + 19, 724, y + 24, tone)
+        else exec_anomalous_oculus_system_glyph(720, y + 16, symbol, tone) end if
+        exec_anomalous_oculus_reactor_plus(977, y + 16, exec_anomalous_oculus_theme_dim())
+    end if
+    exec_anomalous_oculus_text_label(747, y + 10, 13, tone, title)
+    if mode == 0 then exec_anomalous_oculus_shortcut_undo_glyph(977, y + 16, tone) end if
+end fn
+
+fn exec_anomalous_oculus_reactor_section(app: i64, y: i64) -> i64
+    let base = reactor_base + reactor_stride * app
+    let tone = exec_anomalous_oculus_reactor_row(base, 656, y, 348, 44)
+    let dim = exec_anomalous_oculus_theme_dim()
+    let line = exec_anomalous_oculus_theme_rule()
+    let accent = exec_anomalous_oculus_theme_accent()
+    exec_anomalous_oculus_reactor_arrow(677, y + 22, app, tone)
+    if app == 0 then exec_anomalous_oculus_system_glyph(707, y + 22, desk_list, accent)
+    else exec_anomalous_oculus_system_glyph(707, y + 22, action_category_shortcuts, accent) end if
+    exec_anomalous_oculus_text_label(731, y + 13, 15, tone, exec_anomalous_oculus_command_title(workspace_tab + app))
+    let mut i: i64 = 0
+    while i < 3 do
+        exec_anomalous_oculus_draw_box(974, y + 16 + i * 5, 2, 2, dim)
+        exec_anomalous_oculus_draw_box(979, y + 16 + i * 5, 2, 2, dim)
+        i = i + 1
+    end while
+    if reactor_expanded != app then return y + 46 end if
+    exec_anomalous_oculus_reactor_child(base + reactor_default, y + 48, "Default view", 0)
+    exec_anomalous_oculus_text_tracked(707, y + 92, 10, dim, "SHIPPED VIEWS", 100)
+    exec_anomalous_oculus_reactor_child(base + reactor_split, y + 108, exec_anomalous_oculus_reactor_split(app), app + 1)
+    exec_anomalous_oculus_text_tracked(707, y + 153, 10, dim, "CUSTOM VIEWS", 100)
+    exec_anomalous_oculus_text_label(914, y + 153, 10, dim, "This session")
+    let mut row = y + 169
+    i = 0
+    while i < 2 do
+        let slot = app * 2 + i
+        let saved = exec_anomalous_oculus_reactor_view(slot)
+        if saved == 0 then
+            exec_anomalous_oculus_reactor_child(base + reactor_save, row, "Save current view", -1)
+            row = row + 34
+            break
+        end if
+        let recall = exec_anomalous_oculus_reactor_row(base + reactor_recall + i, 695, row, 261, 33)
+        exec_anomalous_oculus_reactor_layout(708, row + 8, (saved >> 44) & 3, recall)
+        exec_anomalous_oculus_reactor_name_paint(slot, 747, row + 10, recall)
+        exec_anomalous_oculus_input_hit_region(956, row, 48, 33, base + reactor_edit + i)
+        let mut edit = dim
+        if hovered == base + reactor_edit + i then edit = accent end if
+        exec_anomalous_oculus_draw_stroke(972, row + 19, 980, row + 11, edit)
+        exec_anomalous_oculus_draw_stroke(974, row + 21, 982, row + 13, edit)
+        exec_anomalous_oculus_draw_box(972, row + 20, 2, 2, edit)
+        row = row + 34
+        i = i + 1
+    end while
+    exec_anomalous_oculus_text_tracked(707, row + 11, 10, dim, "ATOMS", 100)
+    let first = first_atom + app * 2
+    exec_anomalous_oculus_reactor_child(first, row + 27, exec_anomalous_oculus_command_title(first), -2)
+    exec_anomalous_oculus_reactor_child(first + 1, row + 61, exec_anomalous_oculus_command_title(first + 1), -2)
+    exec_anomalous_oculus_draw_box(677, y + 44, 1, row + 34 - y, line)
+    exec_anomalous_oculus_draw_box(677, row + 77, 12, 1, line)
+    exec_anomalous_oculus_draw_box(677, y + 64, 12, 1, line)
+    exec_anomalous_oculus_draw_box(677, y + 124, 12, 1, line)
+    exec_anomalous_oculus_draw_box(677, y + 185, 12, 1, line)
+    exec_anomalous_oculus_draw_box(677, row + 43, 12, 1, line)
+    exec_anomalous_oculus_draw_box(695, row + 100, 309, 1, line)
+    return row + 107
+end fn
+
+# A desk leaf navigates to a live composition. Its miniature uses the
+# arrangement held by that tab, even after another app replaced its cards.
+fn exec_anomalous_oculus_reactor_desk(index: i64, y: i64)
+    let action = workspace_tab + index
+    let tone = exec_anomalous_oculus_reactor_row(action, 695, y, 309, 54)
+    let mut snapshot = other_snapshot
+    if desk == index then
+        snapshot = exec_anomalous_oculus_desk_snapshot()
+        exec_anomalous_oculus_draw_rounded(973, y + 23, 7, 7, 3, exec_anomalous_oculus_theme_accent())
+    end if
+    let mut arrangement = (snapshot >> 44) & 3
+    if ((snapshot >> 46) & 1) == 1 then arrangement = 0 end if
+    exec_anomalous_oculus_reactor_layout(708, y + 18, arrangement, tone)
+    exec_anomalous_oculus_text_label(747, y + 8, 14, tone, exec_anomalous_oculus_command_title(action))
+    let left = exec_anomalous_oculus_command_title(first_atom + ((snapshot >> 40) & 3))
+    let right = exec_anomalous_oculus_command_title(first_atom + ((snapshot >> 42) & 3))
+    let dim = exec_anomalous_oculus_theme_dim()
+    exec_anomalous_oculus_text_label(747, y + 29, 11, dim, left)
+    let x = 756 + exec_anomalous_oculus_text_measure(left, 11, 0)
+    exec_anomalous_oculus_draw_box(x, y + 35, 2, 2, dim)
+    exec_anomalous_oculus_text_label(x + 10, y + 29, 11, dim, right)
+end fn
+
+fn exec_anomalous_oculus_reactor_tree()
+    let dim = exec_anomalous_oculus_theme_dim()
+    let rule = exec_anomalous_oculus_theme_rule()
+    exec_anomalous_oculus_reactor_caption(163, "APPLICATIONS")
+    let next = exec_anomalous_oculus_reactor_section(0, 188)
+    let bottom = exec_anomalous_oculus_reactor_section(1, next)
+    exec_anomalous_oculus_draw_box(663, bottom + 12, 336, 1, rule)
+    let y = bottom + 24
+    let tone = exec_anomalous_oculus_reactor_row(reactor_desks, 656, y, 348, 36)
+    exec_anomalous_oculus_reactor_arrow(677, y + 18, 2, tone)
+    exec_anomalous_oculus_text_tracked(702, y + 12, 11, tone, "DESKS", 100)
+    # Surface links stand on their own when Desks is folded.
+    let mut divider = y + 46
+    if reactor_expanded == 2 then
+        exec_anomalous_oculus_draw_box(677, y + 36, 1, 85, rule)
+        exec_anomalous_oculus_draw_box(677, y + 65, 12, 1, rule)
+        exec_anomalous_oculus_draw_box(677, y + 120, 12, 1, rule)
+        exec_anomalous_oculus_reactor_desk(0, y + 38)
+        exec_anomalous_oculus_reactor_desk(1, y + 93)
+        divider = y + 162
+    else if reactor_expanded >= 0 then return end if
+    exec_anomalous_oculus_draw_box(663, divider, 336, 1, rule)
+    exec_anomalous_oculus_reactor_caption(divider + 22, "SURFACES")
+    let mut i: i64 = 0
+    while i < 3 do
+        let mut action = wiring_layer
+        let mut label = "Wiring"
+        if i == 1 then
+            action = action_activity
+            label = "Activity"
+        else if i == 2 then
+            action = action_canvas
+            label = "Canvas"
+        end if
+        let row = divider + 44 + i * 40
+        let ink = exec_anomalous_oculus_reactor_row(action, 656, row, 348, 38)
+        exec_anomalous_oculus_system_glyph(706, row + 19, action, ink)
+        exec_anomalous_oculus_text_label(732, row + 12, 14, ink, label)
+        i = i + 1
+    end while
+end fn
+
+# Count once before painting so every matching branch remains reachable
+# without clipping, including broad one-letter queries.
+fn exec_anomalous_oculus_reactor_result(action: i64, app: text, title: text, section: text, slot: i64)
+    if exec_anomalous_oculus_reactor_matches(app, title, section, slot) == 0 then return end if
+    if reactor_pitch == 0 then
+        choices = choices + 1
+        return
+    end if
+    let y = 158 + choices * reactor_pitch
+    let centre = y + reactor_pitch / 2
+    let tone = exec_anomalous_oculus_reactor_row(action, 656, y, 348, reactor_pitch - 1)
+    if slot < 0 then exec_anomalous_oculus_text_label(674, centre - 8, 14, tone, title)
+    else exec_anomalous_oculus_reactor_name_paint(slot, 674, centre - 7, tone) end if
+    exec_anomalous_oculus_text_label(882, centre - 6, 12, exec_anomalous_oculus_theme_dim(), app)
+    if action == reactor_base then exec_anomalous_oculus_reactor_arrow(978, centre, -2, tone)
+    else if action == reactor_base + reactor_stride then exec_anomalous_oculus_reactor_arrow(978, centre, -2, tone)
+    else if action >= reactor_base then
+        let mut mode = 0
+        if slot >= 0 then mode = (exec_anomalous_oculus_reactor_view(slot) >> 44) & 3
+        else if (action - reactor_base) % reactor_stride == reactor_split then
+            mode = exec_anomalous_oculus_reactor_branch(action) + 1
+        end if
+        exec_anomalous_oculus_reactor_layout(962, centre - 8, mode, tone)
+    else if action == workspace_tab then exec_anomalous_oculus_system_glyph(978, centre, desk_list, tone)
+    else if action == input_tab then exec_anomalous_oculus_system_glyph(978, centre, desk_list, tone)
+    else if action >= first_atom then
+        if action <= last_atom then exec_anomalous_oculus_reactor_plus(978, centre, tone)
+        else exec_anomalous_oculus_system_glyph(978, centre, action, tone) end if
+    else exec_anomalous_oculus_system_glyph(978, centre, action, tone) end if
+end fn
+
+fn exec_anomalous_oculus_reactor_results()
+    let mut i: i64 = 0
+    while i < 2 do
+        let base = reactor_base + i * reactor_stride
+        let app = exec_anomalous_oculus_command_title(workspace_tab + i)
+        exec_anomalous_oculus_reactor_result(base, "Application", app, "apps packages", -1)
+        exec_anomalous_oculus_reactor_result(base + reactor_default, app, "Default view", "reset free layout", -1)
+        exec_anomalous_oculus_reactor_result(base + reactor_split, app, exec_anomalous_oculus_reactor_split(i), "shipped views layouts", -1)
+        let mut j: i64 = 0
+        while j < 2 do
+            let slot = i * 2 + j
+            if exec_anomalous_oculus_reactor_view(slot) != 0 then
+                exec_anomalous_oculus_reactor_result(base + reactor_recall + j, app, "", "my saved custom views layouts", slot)
+            end if
+            j = j + 1
+        end while
+        let tool = first_atom + i * 2
+        exec_anomalous_oculus_reactor_result(tool, app, exec_anomalous_oculus_command_title(tool), "tools atoms", -1)
+        exec_anomalous_oculus_reactor_result(tool + 1, app, exec_anomalous_oculus_command_title(tool + 1), "tools atoms", -1)
+        i = i + 1
+    end while
+    exec_anomalous_oculus_reactor_result(workspace_tab, "Desk", "Workspace", "desks switch", -1)
+    exec_anomalous_oculus_reactor_result(input_tab, "Desk", "Input", "desks switch", -1)
+    exec_anomalous_oculus_reactor_result(wiring_layer, "Surface", "Wiring", "surfaces connections", -1)
+    exec_anomalous_oculus_reactor_result(action_activity, "Surface", "Activity", "surfaces", -1)
+    exec_anomalous_oculus_reactor_result(action_canvas, "Surface", "Canvas", "surfaces", -1)
+end fn
+
+fn exec_anomalous_oculus_reactor_form_paint()
+    let ink = exec_anomalous_oculus_theme_ink()
+    let dim = exec_anomalous_oculus_theme_dim()
+    let accent = exec_anomalous_oculus_theme_accent()
+    let mut submit = "Save view"
+    if exec_anomalous_oculus_reactor_view(reactor_naming) != 0 then submit = "Replace view" end if
+    exec_anomalous_oculus_text_label(676, 135, 17, ink, submit)
+    exec_anomalous_oculus_text_label(676, 170, 13, dim, exec_anomalous_oculus_command_title(workspace_tab + reactor_naming / 2))
+    exec_anomalous_oculus_draw_border(676, 207, 312, 46, accent)
+    if exec_anomalous_oculus_palette_query_size() == 0 then
+        exec_anomalous_oculus_text_label(690, 223, 13, dim, "Name this view")
+    else exec_anomalous_oculus_palette_query_paint(690, 223) end if
+    if reactor_conflict == 1 then
+        exec_anomalous_oculus_text_label(676, 265, 12, accent, "This name is already in use")
+    else exec_anomalous_oculus_text_label(676, 265, 12, dim, "Up to 20 letters, digits and spaces") end if
+    exec_anomalous_oculus_input_hit_region(676, 313, 150, 40, reactor_cancel)
+    exec_anomalous_oculus_text_centred(751, 326, 13, ink, "Cancel")
+    let mut tone = exec_anomalous_oculus_theme_rule()
+    if exec_anomalous_oculus_palette_query_size() != 0 then
+        exec_anomalous_oculus_input_hit_region(838, 313, 150, 40, reactor_confirm)
+        tone = accent
+    end if
+    exec_anomalous_oculus_draw_border(838, 313, 150, 40, tone)
+    exec_anomalous_oculus_text_centred(913, 326, 13, ink, submit)
+    exec_anomalous_oculus_text_label(676, 389, 12, dim, "Available until the desktop session ends")
+end fn
+
+fn exec_anomalous_oculus_reactor_preview()
+    let target = exec_anomalous_oculus_reactor_drop_target()
+    let accent = exec_anomalous_oculus_theme_accent()
+    exec_anomalous_oculus_draw_layer(0, 33, 1024, 735, 255)
+    if target < 0 then
+        let mut hint = "Release to cancel"
+        if exec_anomalous_oculus_desk_arrangement() != 0 then hint = "Drag on a free desk" end if
+        exec_anomalous_oculus_draw_box(369, 47, 286, 38, exec_anomalous_oculus_theme_field())
+        exec_anomalous_oculus_text_centred(512, 60, 12, exec_anomalous_oculus_theme_ink(), hint)
+        return
+    end if
+    let mut i: i64 = 0
+    while i < 2 do
+        let mut box = exec_anomalous_oculus_desk_card_bounds(target)
+        let mut tool = pressed
+        if reactor_drag == 1 then
+            box = exec_anomalous_oculus_reactor_bounds(i, px, py)
+            tool = first_atom + exec_anomalous_oculus_reactor_branch(pressed) * 2 + i
+        end if
+        let x = exec_anomalous_oculus_card_x(box)
+        let y = exec_anomalous_oculus_card_y(box)
+        let w = exec_anomalous_oculus_card_width(box)
+        let h = exec_anomalous_oculus_card_height(box)
+        exec_anomalous_oculus_instrument_frame(tool - first_atom, box, accent, 1)
+        exec_anomalous_oculus_text_centred(x + w / 2, y + h / 2 - 9, 16, exec_anomalous_oculus_theme_ink(), exec_anomalous_oculus_command_title(tool))
+        if reactor_drag == 2 then return end if
+        i = i + 1
+    end while
+end fn
+
+fn exec_anomalous_oculus_reactor_paint()
+    if reactor_drag != 0 then
+        exec_anomalous_oculus_reactor_preview()
+        return
+    end if
+    let dim = exec_anomalous_oculus_theme_dim()
+    let ink = exec_anomalous_oculus_theme_ink()
+    let accent = exec_anomalous_oculus_theme_accent()
+    let line = exec_anomalous_oculus_theme_rule()
+    exec_anomalous_oculus_input_hit_region(reactor_left, 33, 386, 735, 0)
+    exec_anomalous_oculus_draw_layer(0, 33, 1024, 735, 82)
+    exec_anomalous_oculus_draw_box(0, 33, reactor_left, 735, exec_anomalous_oculus_theme_edge())
+    exec_anomalous_oculus_draw_layer(reactor_left, 33, 386, 735, 255)
+    exec_anomalous_oculus_draw_box(reactor_left, 33, 386, 735, exec_anomalous_oculus_theme_field())
+    exec_anomalous_oculus_draw_box(reactor_left, 33, 1, 735, line)
+    exec_anomalous_oculus_system_glyph(676, 72, action_reactor, accent)
+    exec_anomalous_oculus_text_tracked(701, 61, 19, ink, "REACTOR", 155)
+    exec_anomalous_oculus_input_hit_region(955, 51, 44, 42, dismiss)
+    exec_anomalous_oculus_draw_stroke(972, 67, 982, 77, dim)
+    exec_anomalous_oculus_draw_stroke(972, 77, 982, 67, dim)
+    if reactor_naming >= 0 then
+        exec_anomalous_oculus_reactor_form_paint()
+        return
+    end if
+    exec_anomalous_oculus_draw_border(663, 105, 336, 39, line)
+    exec_anomalous_oculus_palette_find_glyph(676, 118, dim)
+    if exec_anomalous_oculus_palette_query_size() == 0 then
+        exec_anomalous_oculus_text_label(701, 118, 13, dim, "Search Reactor")
+        exec_anomalous_oculus_reactor_tree()
+    else
+        exec_anomalous_oculus_palette_query_paint(701, 118)
+        reactor_pitch = 0
+        exec_anomalous_oculus_reactor_results()
+        if choices == 0 then
+            exec_anomalous_oculus_text_label(675, 193, 14, ink, "No matches")
+            exec_anomalous_oculus_text_label(675, 219, 12, dim, "Esc clears the search")
+        else
+            reactor_pitch = 484 / choices
+            if reactor_pitch > 47 then reactor_pitch = 47 end if
+            choices = 0
+            exec_anomalous_oculus_reactor_results()
+        end if
+    end if
+    exec_anomalous_oculus_draw_box(663, 652, 336, 1, line)
+    let mut target = ink
+    let mut inspect = ink
+    if exec_anomalous_oculus_palette_query_size() == 0 then
+        target = exec_anomalous_oculus_reactor_row(action_next_shape, 663, 667, 273, 38)
+        inspect = exec_anomalous_oculus_reactor_row(action_shapes, 944, 667, 55, 38)
+    end if
+    exec_anomalous_oculus_text_tracked(677, 681, 10, dim, "TARGET", 100)
+    exec_anomalous_oculus_text_label(755, 679, 13, target, exec_anomalous_oculus_command_title(first_atom + exec_anomalous_oculus_desk_owner_kind()))
+    exec_anomalous_oculus_system_glyph(970, 686, action_shapes, inspect)
+    let mut hint = "Click to explore    Drag for default view"
+    if exec_anomalous_oculus_reactor_branch(chosen) == 2 then hint = "Choose a desk or surface" end if
+    if chosen >= first_atom then
+        if chosen <= last_atom then hint = "Drag to a card or press Enter for target" end if
+    end if
+    if chosen == action_next_shape then hint = "Select the next card" end if
+    if chosen == action_shapes then hint = "Inspect shapes" end if
+    if chosen >= reactor_base then
+        if chosen < reactor_desks then
+            let node = (chosen - reactor_base) % reactor_stride
+            if node == reactor_default then hint = "Restore both original cards"
+            else if node == reactor_split then hint = "Apply this shipped view"
+            else if node == reactor_save then hint = "Name the current desk layout"
+            else if node >= reactor_recall then hint = "Enter to recall    Ctrl+Enter to replace" end if
+        end if
+    end if
+    if choices == 0 then hint = "Type to search across Reactor" end if
+    exec_anomalous_oculus_text_label(677, 728, 12, dim, hint)
+end fn
+
 fn exec_anomalous_oculus_inlay_heading() -> text
     if surface == atoma_status then return exec_anomalous_vessels_atoma_name() end if
     if surface == action_settings then return "SETTINGS" end if
     if surface == drawer_settings then return "DRAWER" end if
     if surface == action_category_shortcuts then return "KEYBOARD SHORTCUTS" end if
     if surface == action_category_display then return "DISPLAY" end if
-    if surface == action_reactor then return "REACTOR" end if
     if surface == action_activity then return "ACTIVITY" end if
     if surface == action_shapes then return "SHAPES" end if
     if surface == desk_list then return "DESKS" end if
@@ -2429,6 +3078,10 @@ fn exec_anomalous_oculus_inlay_paint()
     hovered_origin = -1
     choices = 0
     chosen = 0
+    if surface == action_reactor then
+        exec_anomalous_oculus_reactor_paint()
+        return
+    end if
     if surface == drawer_toggle then
         exec_anomalous_oculus_drawer_paint()
         return
@@ -2486,16 +3139,6 @@ fn exec_anomalous_oculus_inlay_paint()
         end while
         exec_anomalous_oculus_inlay_row(reset_bindings)
     else if surface == action_category_display then exec_anomalous_oculus_inlay_display()
-    else if surface == action_reactor then
-        exec_anomalous_oculus_text_tracked(
-            224, 155, 10, exec_anomalous_oculus_theme_dim(), "PLACE IN SELECTED REGION", 105)
-        let mut item = first_atom
-        while item <= last_atom do
-            exec_anomalous_oculus_inlay_row(item)
-            item = item + 1
-        end while
-        exec_anomalous_oculus_inlay_row(action_next_shape)
-        exec_anomalous_oculus_inlay_row(action_shapes)
     else if surface == desk_list then
         exec_anomalous_oculus_text_tracked(224, 155, 10, exec_anomalous_oculus_theme_dim(), "OPEN DESKS", 105)
         exec_anomalous_oculus_inlay_row(workspace_tab)
@@ -2671,6 +3314,7 @@ fn exec_anomalous_oculus_input_pointer_event(raw: i64)
     px = pos % 1024
     py = pos / 1024
     if previous != pos then pointer_moved = 1 end if
+    if surface == action_reactor then exec_anomalous_oculus_reactor_capture() end if
     exec_anomalous_oculus_drawer_drag()
     if pressed == tide_track then exec_anomalous_oculus_tide_control(tide_track) end if
     if next == holding then return end if
@@ -2711,6 +3355,10 @@ fn exec_anomalous_oculus_input_pointer_event(raw: i64)
         anchor_x = px
         anchor_y = py
     else
+        if reactor_drag != 0 then
+            exec_anomalous_oculus_reactor_drop()
+            return
+        end if
         let target = pressed
         # Motion during capture keeps the original option alive. Recheck
         # the release position even if the mouse stops outside the tip.
@@ -2778,8 +3426,8 @@ end fn
 
 fn main() -> i64
     exec_anomalous_oculus_canvas_profile_restore()
-    left_bounds = exec_anomalous_oculus_card_bounds(62, 195, 430, 398)
-    right_bounds = exec_anomalous_oculus_card_bounds(532, 195, 430, 398)
+    left_bounds = exec_anomalous_oculus_reactor_bounds(0, 512, 394)
+    right_bounds = exec_anomalous_oculus_reactor_bounds(1, 512, 394)
     # Input starts with Pointer and Keyboard in the same free rectangles.
     left_kind = 2
     right_kind = 3

@@ -134,7 +134,51 @@ fn exec_anomalous_oculus_card_test_profile() -> i64
     return 0
 end fn
 
+fn exec_anomalous_oculus_card_test_frame(box: i64) -> i64
+    let x = exec_anomalous_oculus_card_x(box)
+    let y = exec_anomalous_oculus_card_y(box)
+    let w = exec_anomalous_oculus_card_width(box)
+    let h = exec_anomalous_oculus_card_height(box)
+    # Check the first and last covered pixels and both adjacent misses
+    # on every row, including the two transitions to the full-width body.
+    let mut row: i64 = 0
+    while row < h do
+        let mut left = x
+        let mut right = x + w
+        if row < 40 then right = right - 40 + row end if
+        if row >= h - 40 then left = left + row - h + 41 end if
+        if exec_anomalous_oculus_card_contains(2, box, left, y + row) != 1 then return 71 end if
+        if exec_anomalous_oculus_card_contains(2, box, left - 1, y + row) != 0 then return 72 end if
+        if exec_anomalous_oculus_card_contains(2, box, right - 1, y + row) != 1 then return 73 end if
+        if exec_anomalous_oculus_card_contains(2, box, right, y + row) != 0 then return 74 end if
+        # A rectangular peer under the cutouts still accepts both edges.
+        if exec_anomalous_oculus_card_contains(1, box, x, y + row) != 1 then return 75 end if
+        if exec_anomalous_oculus_card_contains(3, box, x + w - 1, y + row) != 1 then return 76 end if
+        row = row + 1
+    end while
+    if exec_anomalous_oculus_card_contains(2, box, x, y - 1) != 0 then return 77 end if
+    if exec_anomalous_oculus_card_contains(2, box, x + w - 1, y + h) != 0 then return 78 end if
+    if exec_anomalous_oculus_card_contains(2, box, x + w - card_grip, y + h - card_grip) != 1 then return 79 end if
+    if exec_anomalous_oculus_card_contains(99, box, x + w - 1, y) != 1 then return 80 end if
+    if exec_anomalous_oculus_card_contains(0, box, x + w, y) != 0 then return 81 end if
+    return 0
+end fn
+
 fn main() -> i64
+    let minimum = exec_anomalous_oculus_card_bounds(781, 482, card_min_width, card_min_height)
+    let frame = exec_anomalous_oculus_card_test_frame(minimum)
+    if frame != 0 then return frame end if
+    let preview = exec_anomalous_oculus_card_test_frame(exec_anomalous_oculus_card_test_layer(8, 56, 1008, 656, 191))
+    if preview != 0 then return preview end if
+    if exec_anomalous_oculus_card_contains(2, 0, 0, 0) != 0 then return 82 end if
+    if exec_anomalous_oculus_reactor_bounds(0, 512, 394) != exec_anomalous_oculus_card_bounds(62, 195, 430, 398) then return 65 end if
+    if exec_anomalous_oculus_reactor_bounds(1, 512, 394) != exec_anomalous_oculus_card_bounds(532, 195, 430, 398) then return 66 end if
+    let nw = exec_anomalous_oculus_reactor_bounds(0, 0, 0)
+    let se = exec_anomalous_oculus_reactor_bounds(1, 1023, 767)
+    if nw != exec_anomalous_oculus_card_bounds(8, 56, 430, 398) then return 67 end if
+    if se != exec_anomalous_oculus_card_bounds(586, 314, 430, 398) then return 68 end if
+    if exec_anomalous_oculus_card_x(exec_anomalous_oculus_reactor_bounds(1, 0, 0)) != 478 then return 69 end if
+    if exec_anomalous_oculus_card_x(exec_anomalous_oculus_reactor_bounds(0, 1023, 767)) != 116 then return 70 end if
     let check = exec_anomalous_oculus_card_test_limits()
     if check != 0 then return check end if
     let original = exec_anomalous_oculus_card_bounds(62, 195, 430, 398)

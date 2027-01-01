@@ -30,10 +30,44 @@ pub fn exec_anomalous_oculus_card_height(box: i64) -> i64
     return (box >> 30) & 1023
 end fn
 
+# Instruments opt in here. Keep the two opposite cuts inside the header
+# and footer margins. Unknown instruments retain their whole rectangle.
+pub fn exec_anomalous_oculus_card_frame_cut(kind: i64) -> i64
+    if kind == 2 then return 40 end if
+    return 0
+end fn
+
+# A scanline runs from the lower-left inset to width minus the upper-right
+# inset, exclusive. The painter uses the same rule, mirrored at the bottom.
+pub fn exec_anomalous_oculus_card_frame_inset(cut: i64, depth: i64) -> i64
+    if depth < cut then return cut - depth end if
+    return 0
+end fn
+
+pub fn exec_anomalous_oculus_card_contains(kind: i64, box: i64, px: i64, py: i64) -> i64
+    let row = py - exec_anomalous_oculus_card_y(box)
+    let h = exec_anomalous_oculus_card_height(box)
+    if row < 0 then return 0 end if
+    if row >= h then return 0 end if
+    let cut = exec_anomalous_oculus_card_frame_cut(kind)
+    let column = px - exec_anomalous_oculus_card_x(box)
+    if column < exec_anomalous_oculus_card_frame_inset(cut, h - 1 - row) then return 0 end if
+    if column >= exec_anomalous_oculus_card_width(box) - exec_anomalous_oculus_card_frame_inset(cut, row) then return 0 end if
+    return 1
+end fn
+
 fn exec_anomalous_oculus_card_limit(value: i64, low: i64, high: i64) -> i64
     if value < low then return low end if
     if value > high then return high end if
     return value
+end fn
+
+# The two shipped cards move as one. Limit the full pair before adding
+# the peer offset so neither clipping nor snap can alter the 40 px gap.
+pub fn exec_anomalous_oculus_reactor_bounds(index: i64, cx: i64, cy: i64) -> i64
+    let x = exec_anomalous_oculus_card_limit(cx - 450, card_left, card_right - 900)
+    let y = exec_anomalous_oculus_card_limit(cy - 199, card_top, card_bottom - 398)
+    return exec_anomalous_oculus_card_bounds(x + index * 470, y, 430, 398)
 end fn
 
 # Split margins are inside each pane. Keep enough room for both instruments

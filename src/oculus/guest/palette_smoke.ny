@@ -282,7 +282,71 @@ fn exec_anomalous_oculus_palette_test_profile() -> i64
     return 0
 end fn
 
+fn exec_anomalous_oculus_reactor_test_search() -> i64
+    exec_anomalous_oculus_palette_test_type("INPUT poi ")
+    if exec_anomalous_oculus_reactor_match("Input", "Pointer", "tools atoms") != 1 then return 186 end if
+    if exec_anomalous_oculus_reactor_match("Input", "Keyboard", "tools atoms") != 0 then return 187 end if
+    if exec_anomalous_oculus_reactor_match("Workspace", "Pointer", "tools atoms") != 0 then return 188 end if
+    exec_anomalous_oculus_palette_test_type("key")
+    if exec_anomalous_oculus_reactor_match("Input", "Keyboard", "tools atoms") != 1 then return 189 end if
+    exec_anomalous_oculus_palette_test_type("shipped split workspace")
+    if exec_anomalous_oculus_reactor_match("Workspace", "Split across", "shipped layouts") != 1 then return 190 end if
+    if exec_anomalous_oculus_reactor_match("Input", "Split down", "shipped layouts") != 0 then return 191 end if
+    exec_anomalous_oculus_palette_test_type("my saved")
+    if exec_anomalous_oculus_reactor_match("Input", "Recall layout", "my saved personal layouts") != 1 then return 192 end if
+    exec_anomalous_oculus_palette_query_clear()
+    return 0
+end fn
+
+fn exec_anomalous_oculus_reactor_test_type(value: text)
+    exec_anomalous_oculus_palette_query_clear()
+    let mut i: i64 = 0
+    while i < 32 do
+        let code = exec_anomalous_oculus_text_octet(value, i)
+        if code == 0 then return end if
+        exec_anomalous_oculus_reactor_edit(code)
+        i = i + 1
+    end while
+end fn
+
+fn exec_anomalous_oculus_reactor_test_views() -> i64
+    exec_anomalous_oculus_reactor_test_type("    ")
+    if exec_anomalous_oculus_reactor_store(0, 1, 2) != 0 then return 193 end if
+    exec_anomalous_oculus_reactor_test_type("  abcdefghi90123456789z")
+    if exec_anomalous_oculus_palette_query_size() != 20 then return 194 end if
+    if exec_anomalous_oculus_reactor_store(-1, 11, 12) != 0 or exec_anomalous_oculus_reactor_store(4, 11, 12) != 0 then return 195 end if
+    if exec_anomalous_oculus_reactor_store(0, 11, 12) != 1 then return 196 end if
+    if exec_anomalous_oculus_reactor_char(0, 9) != 57 or exec_anomalous_oculus_reactor_char(0, 10) != 48 then return 197 end if
+    if exec_anomalous_oculus_reactor_char(0, 19) != 57 or exec_anomalous_oculus_reactor_char(0, 20) != 0 then return 198 end if
+    exec_anomalous_oculus_reactor_test_type("workspace 901 custom")
+    if exec_anomalous_oculus_reactor_matches("Workspace", "", "custom views", 0) != 1 then return 199 end if
+    if exec_anomalous_oculus_reactor_matches("Input", "", "custom views", 0) != 0 then return 200 end if
+    exec_anomalous_oculus_reactor_rename(0)
+    if exec_anomalous_oculus_palette_query_size() != 20 then return 201 end if
+    exec_anomalous_oculus_reactor_edit(8)
+    exec_anomalous_oculus_reactor_edit(55)
+    if exec_anomalous_oculus_reactor_store(1, 21, 22) != 1 then return 202 end if
+    if exec_anomalous_oculus_reactor_char(1, 19) != 55 or exec_anomalous_oculus_reactor_char(0, 19) != 57 then return 203 end if
+    exec_anomalous_oculus_reactor_test_type("Abcdefghi90123456789")
+    if exec_anomalous_oculus_reactor_store(1, 31, 32) != 0 then return 204 end if
+    if exec_anomalous_oculus_reactor_view(1) != 21 or exec_anomalous_oculus_reactor_peer(1) != 22 then return 205 end if
+    if exec_anomalous_oculus_reactor_store(2, 41, 42) != 1 then return 206 end if
+    exec_anomalous_oculus_reactor_test_type("  bay  2  ")
+    if exec_anomalous_oculus_reactor_store(3, 51, 52) != 1 then return 207 end if
+    exec_anomalous_oculus_reactor_test_type("BAY 2")
+    if exec_anomalous_oculus_reactor_store(2, 61, 62) != 0 then return 208 end if
+    if exec_anomalous_oculus_reactor_view(2) != 41 or exec_anomalous_oculus_reactor_peer(2) != 42 then return 209 end if
+    exec_anomalous_oculus_reactor_rename(3)
+    if exec_anomalous_oculus_palette_query_size() != 5 then return 210 end if
+    exec_anomalous_oculus_palette_query_clear()
+    return 0
+end fn
+
 fn main() -> i64
+    let views = exec_anomalous_oculus_reactor_test_views()
+    if views != 0 then return views end if
+    let filter = exec_anomalous_oculus_reactor_test_search()
+    if filter != 0 then return filter end if
     let profile = exec_anomalous_oculus_palette_test_profile()
     if profile != 0 then return profile end if
     let edit = exec_anomalous_oculus_palette_test_edit()
