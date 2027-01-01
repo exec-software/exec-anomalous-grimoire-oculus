@@ -1,6 +1,7 @@
 # 0011. Browse guest applications in Reactor
 
-Accepted 2027-01-01
+Accepted 2027-01-01. [ADR 0012](0012-navigate-the-guest-reactor-tree.md)
+updates disclosure, search and saved views.
 
 ## Context
 

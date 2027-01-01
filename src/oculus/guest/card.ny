@@ -30,6 +30,32 @@ pub fn exec_anomalous_oculus_card_height(box: i64) -> i64
     return (box >> 30) & 1023
 end fn
 
+# Instruments opt in here. Keep the two opposite cuts inside the header
+# and footer margins. Unknown instruments retain their whole rectangle.
+pub fn exec_anomalous_oculus_card_frame_cut(kind: i64) -> i64
+    if kind == 2 then return 40 end if
+    return 0
+end fn
+
+# A scanline runs from the lower-left inset to width minus the upper-right
+# inset, exclusive. The painter uses the same rule, mirrored at the bottom.
+pub fn exec_anomalous_oculus_card_frame_inset(cut: i64, depth: i64) -> i64
+    if depth < cut then return cut - depth end if
+    return 0
+end fn
+
+pub fn exec_anomalous_oculus_card_contains(kind: i64, box: i64, px: i64, py: i64) -> i64
+    let row = py - exec_anomalous_oculus_card_y(box)
+    let h = exec_anomalous_oculus_card_height(box)
+    if row < 0 then return 0 end if
+    if row >= h then return 0 end if
+    let cut = exec_anomalous_oculus_card_frame_cut(kind)
+    let column = px - exec_anomalous_oculus_card_x(box)
+    if column < exec_anomalous_oculus_card_frame_inset(cut, h - 1 - row) then return 0 end if
+    if column >= exec_anomalous_oculus_card_width(box) - exec_anomalous_oculus_card_frame_inset(cut, row) then return 0 end if
+    return 1
+end fn
+
 fn exec_anomalous_oculus_card_limit(value: i64, low: i64, high: i64) -> i64
     if value < low then return low end if
     if value > high then return high end if
